@@ -272,6 +272,22 @@ export interface WeeklyReport {
     notes?: { id: string; title: string | null; content: string; createdAt: string }[];
 }
 
+/** Comfort sounds for one patient. `required` is true on the psychosis track: the patient sees nothing until `active`. */
+export interface AmbienceStatus {
+    track: 'ADHD' | 'BIPOLAR' | 'SCHIZOPHRENIA' | 'UNSPECIFIED';
+    required: boolean;
+    active: boolean;
+    updatedAt: string | null;
+}
+
+/** The last 30 days of the patient's comfort sounds. Health data: shown to the patient's own clinician only. */
+export interface AmbienceSummary {
+    days: number;
+    sessions: number;
+    averageDurationSec: number | null;
+    answers: { better: number; same: number; worse: number };
+}
+
 export interface ConsentResponse {
     assignmentId: string;
     status: string;
@@ -828,6 +844,10 @@ export const psychologistApi = {
     annotateWeeklyReport: (reportId: string, note: string) => apiClient<WeeklyReport>(`/v1/psychologist/weekly-reports/${reportId}/annotate`, { method: 'POST', body: JSON.stringify({ note }) }),
     getLifeChart: (patientId: string, filters?: PatientDateRangeQueryDto) => apiClient<LifeChartResponse>(`/v1/psychologist/patients/${patientId}/life-chart${queryString(filters)}`),
     getConsent: (patientId: string) => apiClient<ConsentResponse>(`/v1/psychologist/patients/${patientId}/consent`),
+    getAmbience: (patientId: string) => apiClient<{ data: AmbienceStatus }>(`/v1/psychologist/patients/${patientId}/ambiences`),
+    /** Switch comfort sounds on or off for this patient. Required for the psychosis track; the change is audited by the API. */
+    setAmbienceActivation: (patientId: string, active: boolean) => apiClient<{ data: AmbienceStatus }>(`/v1/psychologist/patients/${patientId}/ambiences/activation`, { method: 'PUT', body: JSON.stringify({ active }) }),
+    getAmbienceSummary: (patientId: string) => apiClient<{ data: AmbienceSummary }>(`/v1/psychologist/patients/${patientId}/ambiences/summary`),
     getThresholds: (patientId: string) => apiClient<{ data: ThresholdItem[] }>(`/v1/psychologist/patients/${patientId}/thresholds`),
     updateThresholds: (patientId: string, thresholds: ThresholdItem[]) => apiClient<{ data: ThresholdItem[] }>(`/v1/psychologist/patients/${patientId}/thresholds`, { method: 'PUT', body: JSON.stringify({ thresholds: thresholds.map(({ metric, value, windowDays, severity, isActive }) => ({ metric, value, windowDays, severity, isActive })) }) }),
     getRelapseSignatures: (patientId: string) => apiClient<{ data: RelapseSignature[] }>(`/v1/psychologist/patients/${patientId}/relapse-signature`),

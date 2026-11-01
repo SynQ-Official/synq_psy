@@ -17,6 +17,7 @@ import {
   Dumbbell,
   FileText,
   Globe,
+  Headphones,
   MessageSquareText,
   NotebookPen,
   Phone,
@@ -30,6 +31,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger, underlineTabsList, underlineT
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type {
+  AmbienceStatus,
+  AmbienceSummary,
   AssessmentDetailResponse,
   AssessmentListItem,
   ClinicalAlert,
@@ -58,6 +61,7 @@ import { AssessmentPanel } from "@/features/assessments/components/AssessmentPan
 import { NotesPanel } from "@/features/notes/components/NotesPanel";
 import { SessionPanel } from "@/features/sessions/components/SessionPanel";
 import { JournalPanel } from "@/features/journal/components/JournalPanel";
+import { AmbiencesPanel } from "@/features/patients/components/AmbiencesPanel";
 import { ConsentPanel, LifeChartPanel } from "@/features/patients/components/LifeChartPanel";
 import { ThresholdsPanel, RelapseSignaturesPanel, MedicationsPanel, TimelinePanel, MessagesPanel, CarePlanPanel, DiagnosisPanel } from "@/features/patients/components/ClinicalPatientPanels";
 import { RiskBadge } from "@/features/risks/components/RiskBadge";
@@ -87,6 +91,9 @@ interface PatientProfileProps {
   profileRole: ClinicianRole;
   openAlerts: ClinicalAlert[];
   emergencyNumber: string | null;
+  /** Comfort sounds: the clinician's switch and the last 30 days. Null when not loaded (another tab) or unavailable. */
+  ambience: AmbienceStatus | null;
+  ambienceSummary: AmbienceSummary | null;
   initialTab?: string;
   initialAssessmentId?: string;
 }
@@ -105,6 +112,7 @@ const TAB_GROUPS: TabDef[][] = [
     { value: "medications", label: "Medications", icon: Pill, roles: ["PSYCHIATRIST"] },
     { value: "thresholds", label: "Thresholds", icon: CircleAlert, roles: ["PSYCHIATRIST"] },
     { value: "relapse", label: "Relapse signature", icon: ShieldCheck },
+    { value: "ambiences", label: "Ambiences", icon: Headphones },
   ],
   [
     { value: "sessions", label: "Sessions", icon: CalendarDays },
@@ -411,6 +419,7 @@ export function PatientProfile(props: PatientProfileProps) {
             <TabsContent value="timeline" className="mt-5"><TimelinePanel patientId={id} events={timeline} /></TabsContent>
             <TabsContent value="care-plan" className="mt-5"><CarePlanPanel patientId={id} initialExercises={exercises} initialGoals={goals} exerciseCatalog={exerciseCatalog} /></TabsContent>
             <TabsContent value="diagnosis" className="mt-5"><DiagnosisPanel patientId={id} initialDiagnoses={diagnoses} canEdit={profileRole === "PSYCHIATRIST"} /></TabsContent>
+            <TabsContent value="ambiences" className="mt-5"><AmbiencesPanel patientId={id} status={props.ambience} summary={props.ambienceSummary} canEdit={profileRole !== "CARE_COORDINATOR"} /></TabsContent>
             <TabsContent value="notes" className="mt-5"><NotesPanel patientId={id} initialNotes={notes} /></TabsContent>
             <TabsContent value="sessions" className="mt-5"><SessionPanel sessions={sessions} /></TabsContent>
           </Tabs>

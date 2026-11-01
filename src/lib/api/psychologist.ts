@@ -1,6 +1,7 @@
-import { API_BASE } from '@/lib/api/config';
+import { API_BASE, AUTH_ENDPOINTS, REFRESH_TOKEN_COOKIE } from '@/lib/api/config';
 import {
     clearAuthCookies,
+    getRefreshToken,
     parseSetCookieFromHeader,
     setAuthCookies,
 } from '@/lib/api/api-client';
@@ -787,12 +788,24 @@ export const psychologistApi = {
     refresh: (dto?: PsychologistRefreshDto) =>
         psychologistAuthRequest<PsychologistAuthResponse>('/auth/psychologist/refresh', dto),
 
+    /**
+     * The API revokes the session named by the refresh cookie, so that cookie is sent explicitly: the access token
+     * may already have expired, and without the refresh token nothing would be revoked. The local cookies are only
+     * dropped once the API confirms; on failure this throws and they stay, so the sign-out can be retried instead
+     * of leaving a live refresh session behind a signed-out screen.
+     */
     async logout() {
-        try {
-            return await apiClient<{ message: string }>('/v1/auth/psychologist/logout', { method: 'POST' });
-        } finally {
-            await clearAuthCookies();
+        const refreshToken = await getRefreshToken();
+        if (refreshToken) {
+            const res = await fetch(`${API_BASE}${AUTH_ENDPOINTS.LOGOUT}`, {
+                method: 'POST',
+                headers: { Cookie: `${REFRESH_TOKEN_COOKIE}=${encodeURIComponent(refreshToken)}` },
+                cache: 'no-store',
+            });
+            if (!res.ok) throw new ApiError('Could not sign out. Please try again.', res.status);
         }
+        await clearAuthCookies();
+        return { message: 'Logged out' };
     },
 
     getMe: () => apiClient<PsychologistProfile>('/v1/psychologist/me'),

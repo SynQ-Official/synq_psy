@@ -153,12 +153,10 @@ export function CommandPalette({
   };
   const signOut = async () => {
     close();
-    try {
-      await logoutPsychologist();
-    } finally {
-      router.replace("/signin");
-      router.refresh();
-    }
+    // The API could not end the session: stay signed in so it can be retried.
+    if (!(await logoutPsychologist())) return;
+    router.replace("/signin");
+    router.refresh();
   };
 
   const hidden = HIDDEN_BY_ROLE[role] ?? [];

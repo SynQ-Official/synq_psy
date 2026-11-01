@@ -107,6 +107,11 @@ export async function setAuthCookies(accessToken: string, refreshToken?: string)
   if (refreshToken) store.set(REFRESH_TOKEN_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
 }
 
+export async function getRefreshToken(): Promise<string | undefined> {
+  const store = await getCookieStore();
+  return store.get(REFRESH_TOKEN_COOKIE)?.value;
+}
+
 export async function clearAuthCookies() {
   const store = await getCookieStore();
   store.delete(TOKEN_COOKIE);

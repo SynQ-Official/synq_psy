@@ -212,12 +212,12 @@ function SecurityTab({ profile }: { profile: PsychologistProfile }) {
 
   const signOut = async () => {
     setSigningOut(true);
-    try {
-      await logoutPsychologist();
-    } finally {
-      router.replace("/signin");
-      router.refresh();
+    if (!(await logoutPsychologist())) {
+      setSigningOut(false); // the API could not end the session: stay signed in so it can be retried
+      return;
     }
+    router.replace("/signin");
+    router.refresh();
   };
 
   return (

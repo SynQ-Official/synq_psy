@@ -16,8 +16,8 @@ function lengthOf(seconds: number | null) {
 }
 
 /**
- * Comfort sounds on a patient's record: the clinician's switch (required for the psychosis track, where the patient sees
- * nothing until it is on) and the last 30 days. Health data for the patient's own clinician only; every change and every
+ * Comfort sounds on a patient's record: the clinician's switch for every track (on by default for ADHD and bipolar, off by
+ * default for psychosis, where the patient sees nothing until it is on) and the last 30 days. Health data for the patient's own clinician only; every change and every
  * view is recorded in the audit log by the API.
  */
 export function AmbiencesPanel({ patientId, status: initial, summary, canEdit }: { patientId: string; status: AmbienceStatus | null; summary: AmbienceSummary | null; canEdit: boolean }) {
@@ -45,20 +45,22 @@ export function AmbiencesPanel({ patientId, status: initial, summary, canEdit }:
       <Panel title="Comfort sounds" description="Background sounds the patient can play on their own.">
         {!status ? (
           <p className="text-sm text-slate-500">Not available right now.</p>
-        ) : status.required ? (
+        ) : !status.available ? (
+          <p className="text-sm text-slate-700">This patient&apos;s track has no comfort sounds.</p>
+        ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-4">
               <label htmlFor="ambience-activation" className="text-sm font-medium text-slate-900">Allow comfort sounds for this patient</label>
               <Switch id="ambience-activation" checked={status.active} disabled={saving || !canEdit} onCheckedChange={(checked) => void change(checked)} />
             </div>
             <p className="text-[13px] leading-5 text-slate-600">
-              On this track the patient sees nothing until you switch it on. They can always switch it off themselves.
+              {status.defaultActive
+                ? "On by default for this track. Switch off to hide them from this patient: they will not see them at all."
+                : "On this track the patient sees nothing until you switch it on. They can always switch it off themselves."}
               {status.updatedAt && ` Last changed ${format(new Date(status.updatedAt), "MMM d, yyyy")}.`}
             </p>
             {!canEdit && <p className="text-[13px] text-slate-500">Your clinical role cannot change this setting.</p>}
           </div>
-        ) : (
-          <p className="text-sm text-slate-700">Available to this patient without activation.</p>
         )}
       </Panel>
 

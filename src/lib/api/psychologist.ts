@@ -275,6 +275,10 @@ export interface WeeklyReport {
 /** Comfort sounds for one patient. `required` is true on the psychosis track: the patient sees nothing until `active`. */
 export interface AmbienceStatus {
     track: 'ADHD' | 'BIPOLAR' | 'SCHIZOPHRENIA' | 'UNSPECIFIED';
+    /** False when the patient's track has no comfort sounds at all: there is nothing to switch. */
+    available: boolean;
+    /** Whether the sounds are on before the clinician touches the switch (ADHD and bipolar), off for psychosis. */
+    defaultActive: boolean;
     required: boolean;
     active: boolean;
     updatedAt: string | null;

@@ -64,9 +64,11 @@ export function AmbiencesPanel({ patientId, status: initial, summary, canEdit }:
         )}
       </Panel>
 
-      <Panel title={`Last ${summary?.days ?? 30} days`} description="Sessions the patient listened to, and what they answered when asked (optional, after 5 minutes or more).">
+      <Panel title={`Last ${summary?.shared ? summary.days : 30} days`} description="Sessions the patient listened to, and what they answered when asked (optional, after 5 minutes or more).">
         {!summary ? (
           <p className="text-sm text-slate-500">Not available right now.</p>
+        ) : !summary.shared ? (
+          <p className="text-sm text-slate-700">Not shared by the patient. They can choose to share their comfort-sound sessions and answers in their privacy settings; the switch above works either way.</p>
         ) : (
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 px-3 py-2.5">

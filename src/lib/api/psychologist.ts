@@ -284,13 +284,13 @@ export interface AmbienceStatus {
     updatedAt: string | null;
 }
 
-/** The last 30 days of the patient's comfort sounds. Health data: shown to the patient's own clinician only. */
-export interface AmbienceSummary {
-    days: number;
-    sessions: number;
-    averageDurationSec: number | null;
-    answers: { better: number; same: number; worse: number };
-}
+/**
+ * The last 30 days of the patient's comfort sounds. Health data: shown to the patient's own clinician only, and only while
+ * the patient shares it; otherwise the API sends `shared: false` and nothing else.
+ */
+export type AmbienceSummary =
+    | { shared: false }
+    | { shared: true; days: number; sessions: number; averageDurationSec: number | null; answers: { better: number; same: number; worse: number } };
 
 export interface ConsentResponse {
     assignmentId: string;
@@ -302,6 +302,7 @@ export interface ConsentResponse {
         sleep: boolean;
         medication: boolean;
         exercises: boolean;
+        ambiences: boolean;
         biometrics: boolean;
         journal: string;
     };
@@ -552,6 +553,7 @@ export interface PatientSharing {
     sleep: boolean;
     medication: boolean;
     exercises: boolean;
+    ambiences: boolean;
     journal: 'NONE' | 'FLAGGED_EXCERPTS' | 'FULL' | string;
 }
 

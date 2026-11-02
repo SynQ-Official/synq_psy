@@ -19,7 +19,7 @@ const thirtyDaysAgo = () => {
 const emptyPage = <T,>(): PaginatedResponse<T> => ({ data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } });
 const emptyMessages = { emergencyNotice: { clinicName: null, emergencyNumber: null, message: "" }, data: [] };
 const emptyLifeChart = (): LifeChartResponse => ({ period: { from: thirtyDaysAgo(), to: today() }, checkins: [], driftScores: [], sessions: [], notShared: [] });
-const emptyConsent = (id: string): ConsentResponse => ({ assignmentId: id, status: "UNKNOWN", consentedAt: null, categories: { diagnostics: false, mood: false, sleep: false, medication: false, exercises: false, biometrics: false, journal: "" }, safetyAlertsConsentAt: null, monitoringNoticeAckAt: null });
+const emptyConsent = (id: string): ConsentResponse => ({ assignmentId: id, status: "UNKNOWN", consentedAt: null, categories: { diagnostics: false, mood: false, sleep: false, medication: false, exercises: false, ambiences: false, biometrics: false, journal: "" }, safetyAlertsConsentAt: null, monitoringNoticeAckAt: null });
 
 async function optional<T>(request: Promise<T>, fallback: T): Promise<T> {
   try {

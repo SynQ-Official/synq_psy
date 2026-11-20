@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { format, formatDistanceToNowStrict } from "date-fns";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertTriangle, ChevronRight, Search } from "lucide-react";
 import type { AssessmentListItem, AssessmentQueue, AssessmentStatus, PatientRef } from "@/lib/api/psychologist";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
@@ -13,6 +13,7 @@ import { ChartEmpty, ChartTooltipShell } from "@/features/dashboard/components/o
 import { PatientAvatar } from "@/features/dashboard/components/overview/PracticeOverview";
 import { bucketByDay, windowDelta } from "@/features/dashboard/lib/metrics";
 import { useNow } from "@/hooks/use-now";
+import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 type Row = AssessmentQueue["data"][number];
 type Filter = "queue" | "FOLLOW_UP_REQUIRED" | "REVIEWED" | "all";
@@ -154,7 +155,7 @@ export function AssessmentsIndex({ queue }: { queue: AssessmentQueue }) {
                       </td>
                       <td className="px-3 py-3">
                         {row.completedAt ? (
-                          <time dateTime={row.completedAt} title={format(new Date(row.completedAt), "MMM d, yyyy · HH:mm")} className="text-xs text-slate-600">
+                          <time suppressHydrationWarning dateTime={row.completedAt} title={format(new Date(row.completedAt), "MMM d, yyyy · HH:mm")} className="text-xs text-slate-600">
                             {formatDistanceToNowStrict(new Date(row.completedAt), { addSuffix: true })}
                           </time>
                         ) : (
@@ -184,7 +185,7 @@ export function AssessmentsIndex({ queue }: { queue: AssessmentQueue }) {
               <ChartEmpty title="No completions yet" hint="Completed assessments will chart here." />
             ) : (
               <div className="h-40 w-full min-w-0">
-                <ResponsiveContainer width="100%" height="100%" debounce={50}>
+                <ResponsiveChart width="100%" height="100%" debounce={50}>
                   <BarChart data={stats.byDay} margin={{ top: 4, right: 0, bottom: 0, left: -24 }} barCategoryGap="18%">
                     <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={30} />
@@ -192,7 +193,7 @@ export function AssessmentsIndex({ queue }: { queue: AssessmentQueue }) {
                     <Tooltip content={<ChartTooltipShell />} cursor={{ fill: "rgba(241,245,249,0.8)" }} />
                     <Bar dataKey="value" name="Completed" fill="#0d9488" radius={[3, 3, 0, 0]} maxBarSize={14} />
                   </BarChart>
-                </ResponsiveContainer>
+                </ResponsiveChart>
               </div>
             )}
           </Panel>

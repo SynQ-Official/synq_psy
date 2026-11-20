@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState } from "react";
 import { format } from "date-fns";
-import { Area, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { Activity, EyeOff, ShieldCheck } from "lucide-react";
 import { getLifeChartServer } from "@/features/patients/actions/patients";
 import type { ConsentResponse, LifeChartResponse } from "@/lib/api/psychologist";
@@ -12,6 +12,8 @@ import { Input } from "@/components/ui/input";
 import { DashboardChartCard } from "@/components/layout/DashboardUI";
 import { ChartEmpty, ChartTooltipShell } from "@/features/dashboard/components/overview/cards";
 import { RISK_META } from "@/features/risks/lib/risk";
+import { unwrapped } from "@/lib/api/action-result";
+import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 const dayKey = (value: string) => value.slice(0, 10);
 const dayLabel = (value: string) => format(new Date(`${dayKey(value)}T00:00:00`), "MMM d");
@@ -32,7 +34,7 @@ export function LifeChartPanel({ patientId, data: initialData }: { patientId: st
     setLoading(true);
     setError(null);
     try {
-      setData(await getLifeChartServer(patientId, from, to));
+      setData(await unwrapped(getLifeChartServer)(patientId, from, to));
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not load this period.");
     } finally {
@@ -94,7 +96,7 @@ export function LifeChartPanel({ patientId, data: initialData }: { patientId: st
               {hasSleep && <LegendDot color="var(--chart-2)" label="Sleep (h, right axis)" dashed />}
             </ul>
             <div className="h-72 w-full min-w-0">
-              <ResponsiveContainer width="100%" height="100%" debounce={50}>
+              <ResponsiveChart width="100%" height="100%" debounce={50}>
                 <ComposedChart data={series} margin={{ top: 6, right: hasSleep ? 0 : 6, bottom: 0, left: -18 }}>
                   <defs>
                     <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -113,7 +115,7 @@ export function LifeChartPanel({ patientId, data: initialData }: { patientId: st
                   <Line yAxisId="left" type="monotone" dataKey="focus" name="Focus" stroke="var(--chart-5)" strokeWidth={1.5} dot={false} connectNulls />
                   {hasSleep && <Line yAxisId="right" type="monotone" dataKey="sleep" name="Sleep (h)" stroke="var(--chart-2)" strokeWidth={1.75} strokeDasharray="5 4" dot={false} connectNulls />}
                 </ComposedChart>
-              </ResponsiveContainer>
+              </ResponsiveChart>
             </div>
           </>
         )}
@@ -134,7 +136,7 @@ export function LifeChartPanel({ patientId, data: initialData }: { patientId: st
           <ChartEmpty title="Not enough drift data" hint="Drift is computed as check-ins accumulate." />
         ) : (
           <div className="h-44 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%" debounce={50}>
+            <ResponsiveChart width="100%" height="100%" debounce={50}>
               <LineChart data={driftSeries} margin={{ top: 6, right: 6, bottom: 0, left: -18 }}>
                 <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
                 <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={20} />
@@ -142,7 +144,7 @@ export function LifeChartPanel({ patientId, data: initialData }: { patientId: st
                 <Tooltip content={<ChartTooltipShell />} cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }} />
                 <Line type="monotone" dataKey="score" name="Drift" stroke="#f97316" strokeWidth={1.75} dot={{ r: 2.5 }} />
               </LineChart>
-            </ResponsiveContainer>
+            </ResponsiveChart>
           </div>
         )}
       </DashboardChartCard>

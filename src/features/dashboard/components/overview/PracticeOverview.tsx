@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { format, formatDistanceToNowStrict, isToday, isTomorrow } from "date-fns";
-import { Bar, CartesianGrid, ComposedChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, ComposedChart, Area, Tooltip, XAxis, YAxis } from "recharts";
 import { AlertTriangle, ArrowDownRight, CalendarPlus, ChevronRight, ClipboardCheck, FileText, TrendingDown } from "lucide-react";
 import type { CaseloadItem, ClinicalAlert, DashboardResponse, SessionListItem, WeeklyReport } from "@/lib/api/psychologist";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { RISK_META, TRAFFIC_META, isUrgent } from "@/features/risks/lib/risk";
 import { bucketByDay, bucketSeriesByDay, windowDelta } from "@/features/dashboard/lib/metrics";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 export interface PracticeOverviewData {
   dashboard: DashboardResponse;
@@ -451,7 +452,7 @@ function ActivityChart({ metric, rows }: { metric: Metric; rows: Array<Record<st
         {empty && (
           <p className="absolute inset-0 z-10 flex items-center justify-center text-sm text-slate-500">No activity recorded in this period.</p>
         )}
-        <ResponsiveContainer width="100%" height="100%" debounce={50}>
+        <ResponsiveChart width="100%" height="100%" debounce={50}>
           <ComposedChart data={rows} margin={{ top: 4, right: 4, bottom: 0, left: -20 }} barCategoryGap={rows.length > 40 ? "12%" : "28%"}>
             <defs>
               <linearGradient id="ov-activity" x1="0" y1="0" x2="0" y2="1">
@@ -479,7 +480,7 @@ function ActivityChart({ metric, rows }: { metric: Metric; rows: Array<Record<st
               ))
             )}
           </ComposedChart>
-        </ResponsiveContainer>
+        </ResponsiveChart>
       </div>
     </div>
   );

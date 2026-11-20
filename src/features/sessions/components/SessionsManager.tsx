@@ -24,6 +24,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+import { unwrapped } from "@/lib/api/action-result";
 
 const TYPE_LABEL: Record<TherapySessionType, string> = { INITIAL: "Initial", FOLLOW_UP: "Follow-up", REVIEW: "Review", EMERGENCY: "Urgent" };
 const STATUS_META: Record<TherapySessionStatus, { label: string; variant: BadgeVariant }> = {
@@ -119,7 +120,7 @@ export function SessionsManager({ initialSessions, patients, initialPatientId }:
 
   const create = form.handleSubmit(async (values) => {
     try {
-      const session = await createSession({ ...values, scheduledAt: new Date(values.scheduledAt).toISOString() });
+      const session = await unwrapped(createSession)({ ...values, scheduledAt: new Date(values.scheduledAt).toISOString() });
       setSessions((current) => [session, ...current]);
       setDialogOpen(false);
       setView("upcoming");
@@ -132,7 +133,7 @@ export function SessionsManager({ initialSessions, patients, initialPatientId }:
   const finish = completionForm.handleSubmit(async (values) => {
     if (!completionSession) return;
     try {
-      await completeSession(completionSession.id, {
+      await unwrapped(completeSession)(completionSession.id, {
         summary: values.summary,
         followUpRequired: values.followUpRequired,
         followUpDate: values.followUpRequired && values.followUpDate ? new Date(values.followUpDate).toISOString() : undefined,
@@ -147,7 +148,7 @@ export function SessionsManager({ initialSessions, patients, initialPatientId }:
 
   const setStatus = async (session: SessionListItem, status: Extract<TherapySessionStatus, "CANCELLED" | "NO_SHOW">) => {
     try {
-      await updateSession(session.id, { status });
+      await unwrapped(updateSession)(session.id, { status });
       setSessions((current) => current.map((item) => (item.id === session.id ? { ...item, status } : item)));
       toast.success(status === "CANCELLED" ? "Session cancelled" : "Marked as no-show");
     } catch (error) {

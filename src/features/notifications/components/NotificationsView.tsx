@@ -16,6 +16,7 @@ import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
 import { bucketByDay, windowDelta } from "@/features/dashboard/lib/metrics";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+import { unwrapped } from "@/lib/api/action-result";
 
 type Category = { key: string; label: string; icon: LucideIcon; tone: string };
 
@@ -101,7 +102,7 @@ export function NotificationsView({ initialNotifications }: { initialNotificatio
   const markRead = async (id: string) => {
     setNotifications((current) => current.map((item) => (item.id === id ? { ...item, read: true } : item)));
     try {
-      await markNotificationReadServer(id);
+      await unwrapped(markNotificationReadServer)(id);
       syncShell();
     } catch {
       setNotifications((current) => current.map((item) => (item.id === id ? { ...item, read: false } : item)));
@@ -115,7 +116,7 @@ export function NotificationsView({ initialNotifications }: { initialNotificatio
     const before = notifications;
     setNotifications((current) => current.map((item) => ({ ...item, read: true })));
     try {
-      await markAllNotificationsReadServer();
+      await unwrapped(markAllNotificationsReadServer)();
       toast.success("All notifications marked as read");
     } catch {
       setNotifications(before);
@@ -218,7 +219,7 @@ export function NotificationsView({ initialNotifications }: { initialNotificatio
                               <span className={cn("block truncate text-[13px]", item.read ? "text-slate-600" : "font-semibold text-slate-900")}>{item.title}</span>
                               {item.message && <span className="block truncate text-xs text-slate-500">{item.message}</span>}
                               <span className="block text-xs text-slate-500">
-                                {cat.label} · <time dateTime={item.createdAt} title={format(new Date(item.createdAt), "MMM d, yyyy · HH:mm")}>{formatDistanceToNowStrict(new Date(item.createdAt), { addSuffix: true })}</time>
+                                {cat.label} · <time suppressHydrationWarning dateTime={item.createdAt} title={format(new Date(item.createdAt), "MMM d, yyyy · HH:mm")}>{formatDistanceToNowStrict(new Date(item.createdAt), { addSuffix: true })}</time>
                               </span>
                             </button>
                             {!item.read && (

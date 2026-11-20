@@ -22,6 +22,7 @@ import { ASSESSMENT_STATUS_LABEL, REVIEW_META } from "@/features/assessments/com
 import { RiskBadge } from "@/features/risks/components/RiskBadge";
 import { toRiskLevel } from "@/features/risks/lib/risk";
 import { cn } from "@/lib/utils";
+import { unwrapped } from "@/lib/api/action-result";
 
 const reviewSchema = z.object({
   summary: z.string().trim().min(3, "Add a short clinical summary."),
@@ -71,7 +72,7 @@ export function AssessmentPanel({
       setLoading(true);
       setError(null);
       try {
-        setDetail(await getAssessmentServer(patientId, assessmentId));
+        setDetail(await unwrapped(getAssessmentServer)(patientId, assessmentId));
       } catch (requestError) {
         setError(requestError instanceof Error ? requestError.message : "Could not load the assessment.");
       } finally {
@@ -102,7 +103,7 @@ export function AssessmentPanel({
   const handleReview = form.handleSubmit(async (values) => {
     if (!selectedId) return;
     try {
-      await reviewAssessment(patientId, selectedId, {
+      await unwrapped(reviewAssessment)(patientId, selectedId, {
         summary: values.summary,
         observations: values.observations.split("\n").map((value) => value.trim()).filter(Boolean),
         followUp: values.followUp || undefined,

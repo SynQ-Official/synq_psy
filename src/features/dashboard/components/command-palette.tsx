@@ -22,10 +22,11 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { logoutPsychologist } from "@/features/auth/actions/auth";
 import { searchPatientsServer } from "@/features/patients/actions/patients";
 import type { ClinicianRole, PaginatedResponse, PatientListItem } from "@/lib/api/psychologist";
+import { unwrapped } from "@/lib/api/action-result";
 
 const itemClass =
   "flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-slate-900 outline-none data-[selected=true]:bg-slate-100 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-slate-500";
@@ -128,7 +129,7 @@ export function CommandPalette({
   useEffect(() => {
     if (!open || !canSearchPatients) return;
     const id = ++requestId.current;
-    searchPatientsServer(term).then(
+    unwrapped(searchPatientsServer)(term).then(
       (res) => {
         if (requestId.current === id) {
           setResults(res);
@@ -173,6 +174,7 @@ export function CommandPalette({
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
       <DialogContent className="top-[18%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
         <DialogTitle className="sr-only">Command palette</DialogTitle>
+        <DialogDescription className="sr-only">Search patients or jump to a page. Use the arrow keys to move and Enter to open.</DialogDescription>
         <Command shouldFilter={false} loop className="flex flex-col">
           <div className="flex items-center gap-2.5 border-b border-slate-100 px-4">
             <Search size={16} aria-hidden className="shrink-0 text-slate-400" />

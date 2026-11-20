@@ -13,7 +13,6 @@ import {
   LineChart,
   Pie,
   PieChart,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
@@ -21,6 +20,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartEmpty, ChartTooltipShell } from "@/features/dashboard/components/overview/cards";
 import { cn } from "@/lib/utils";
+import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 export type ChartData = Record<string, string | number>;
 
@@ -147,9 +147,9 @@ function ChartFrame({ height, children }: { height: number; children: ReactNode 
   // Fixed height reserves space up front so charts never cause layout shift.
   return (
     <div className="w-full min-w-0" style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%" debounce={50}>
+      <ResponsiveChart width="100%" height="100%" debounce={50}>
         {children as React.ReactElement}
-      </ResponsiveContainer>
+      </ResponsiveChart>
     </div>
   );
 }
@@ -324,7 +324,7 @@ export function AnalyticsDonutChart({
   return (
     <div className="flex flex-col gap-4">
       <div className="relative w-full" style={{ height }}>
-        <ResponsiveContainer width="100%" height="100%" debounce={50}>
+        <ResponsiveChart width="100%" height="100%" debounce={50}>
           <PieChart>
             <Pie data={visible} dataKey="value" nameKey="name" innerRadius="66%" outerRadius="86%" paddingAngle={2} cornerRadius={4} stroke="#fff" strokeWidth={2}>
               {visible.map((item, index) => (
@@ -333,7 +333,7 @@ export function AnalyticsDonutChart({
             </Pie>
             <Tooltip content={<ChartTooltipShell />} />
           </PieChart>
-        </ResponsiveContainer>
+        </ResponsiveChart>
         {centerValue !== undefined ? (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
             <span className="tabular text-2xl font-semibold tracking-tight text-slate-900">{centerValue}</span>

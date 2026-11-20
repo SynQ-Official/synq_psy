@@ -1,4 +1,5 @@
 import { psychologistApi, type CaseloadQuery, type PatientListQueryDto, type PatientStatus, type TrafficLight } from "@/lib/api/psychologist";
+import { canCreatePatients } from "@/features/patients/lib/create-patient";
 import { PatientsWorkspace, type PatientsView } from "@/features/patients/components/PatientsWorkspace";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -35,7 +36,8 @@ export default async function PatientsPage({ searchParams }: { searchParams: Pro
   };
 
   // The unfiltered caseload powers the KPI strip on both views.
-  const [summary, directory, triage] = await Promise.all([
+  const [me, summary, directory, triage] = await Promise.all([
+    psychologistApi.getMe(),
     psychologistApi.getCaseload({ page: 1, limit: 100, sort: "risk" }),
     view === "directory" ? psychologistApi.listPatients(directoryQuery) : Promise.resolve(null),
     view === "triage" ? psychologistApi.getCaseload(triageQuery) : Promise.resolve(null),
@@ -44,6 +46,7 @@ export default async function PatientsPage({ searchParams }: { searchParams: Pro
   return (
     <PatientsWorkspace
       view={view}
+      canAddPatient={canCreatePatients(me.role)}
       summary={summary}
       directory={directory}
       triage={triage}

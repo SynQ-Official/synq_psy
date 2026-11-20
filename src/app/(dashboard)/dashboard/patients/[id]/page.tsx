@@ -19,14 +19,17 @@ const thirtyDaysAgo = () => {
 const emptyPage = <T,>(): PaginatedResponse<T> => ({ data: [], meta: { page: 1, limit: 20, total: 0, totalPages: 0 } });
 const emptyMessages = { emergencyNotice: { clinicName: null, emergencyNumber: null, message: "" }, data: [] };
 const emptyLifeChart = (): LifeChartResponse => ({ period: { from: thirtyDaysAgo(), to: today() }, checkins: [], driftScores: [], sessions: [], notShared: [] });
-const emptyConsent = (id: string): ConsentResponse => ({ assignmentId: id, status: "UNKNOWN", consentedAt: null, categories: { diagnostics: false, mood: false, sleep: false, medication: false, exercises: false, ambiences: false, biometrics: false, journal: "" }, safetyAlertsConsentAt: null, monitoringNoticeAckAt: null });
+const emptyConsent = (id: string): ConsentResponse => ({ assignmentId: id, status: "UNKNOWN", consentedAt: null, categories: { diagnostics: false, mood: false, sleep: false, medication: false, exercises: false, ambiences: false, journal: "" }, safetyAlertsConsentAt: null, monitoringNoticeAckAt: null });
 
 async function optional<T>(request: Promise<T>, fallback: T): Promise<T> {
   try {
     const value = await request;
     return value && typeof value === "object" ? value : fallback;
-  } catch {
-    return fallback;
+  } catch (error) {
+    // 403 (not shared by the patient, or not open to this role) and 404 mean "nothing to show"; a 5xx, a network failure
+    // or an expired session is a real failure and must reach the error boundary, not render as an empty panel.
+    if (error instanceof ApiError && (error.status === 403 || error.status === 404)) return fallback;
+    throw error;
   }
 }
 

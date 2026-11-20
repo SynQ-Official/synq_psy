@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { format, formatDistanceStrict, formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { CalendarPlus, Check, CheckCircle2, ChevronDown, ChevronRight, Clock3, Inbox, PhoneCall, RotateCcw, Search, ShieldCheck, XCircle } from "lucide-react";
 import type { AlertResolution, AlertStatus, ClinicalAlert, PaginatedResponse, RiskLevel } from "@/lib/api/psychologist";
 import { acknowledgeAlertAction, proposeSessionAction, resolveAlertAction } from "@/features/dashboard/actions/clinical";
@@ -20,6 +20,8 @@ import { ALERT_STATUS_META, RISK_META, RISK_ORDER, isUrgent } from "@/features/r
 import { bucketByDay, bucketSeriesByDay, windowDelta } from "@/features/dashboard/lib/metrics";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+import { errorMessage, unwrapped } from "@/lib/api/action-result";
+import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 type StatusFilter = "ALL" | Extract<AlertStatus, "OPEN" | "ACKNOWLEDGED" | "ESCALATED" | "RESOLVED">;
 
@@ -95,8 +97,8 @@ export function AlertsCenter({ initialData, initialStatus = "ALL", initialAlertI
     setBusy(alert.id);
     try {
       await task();
-    } catch {
-      toast.error(failure);
+    } catch (error) {
+      toast.error(errorMessage(error, failure));
     } finally {
       setBusy(null);
     }
@@ -104,19 +106,19 @@ export function AlertsCenter({ initialData, initialStatus = "ALL", initialAlertI
 
   const acknowledge = (alert: ClinicalAlert) =>
     run(alert, async () => {
-      updateAlert(alert.id, await acknowledgeAlertAction(alert.id));
+      updateAlert(alert.id, await unwrapped(acknowledgeAlertAction)(alert.id));
       toast.success("Alert acknowledged");
     }, "Could not acknowledge this alert");
 
   const resolve = (alert: ClinicalAlert, resolution: AlertResolution) =>
     run(alert, async () => {
-      updateAlert(alert.id, await resolveAlertAction(alert.id, resolution));
+      updateAlert(alert.id, await unwrapped(resolveAlertAction)(alert.id, resolution));
       toast.success(resolution === "UNRESOLVED" ? "Alert escalated" : "Alert resolved");
     }, "Could not update this alert");
 
   const propose = (alert: ClinicalAlert) =>
     run(alert, async () => {
-      await proposeSessionAction(alert.id);
+      await unwrapped(proposeSessionAction)(alert.id);
       toast.success("An earlier session was proposed to the patient");
     }, "Could not propose the session");
 
@@ -272,7 +274,7 @@ export function AlertsCenter({ initialData, initialStatus = "ALL", initialAlertI
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
                           <span className={cn("truncate text-[13px]", alert.status === "OPEN" ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>{alert.title}</span>
-                          <time dateTime={alert.triggeredAt} className="shrink-0 text-[11px] text-slate-500">
+                          <time suppressHydrationWarning dateTime={alert.triggeredAt} className="shrink-0 text-[11px] text-slate-500">
                             {formatDistanceToNowStrict(new Date(alert.triggeredAt))}
                           </time>
                         </span>
@@ -317,7 +319,7 @@ export function AlertsCenter({ initialData, initialStatus = "ALL", initialAlertI
       <div className="grid gap-6 xl:grid-cols-3">
         <Panel className="xl:col-span-2" title="Alert volume" description="New alerts per day by severity · last 14 days">
           <div className="h-56 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%" debounce={50}>
+            <ResponsiveChart width="100%" height="100%" debounce={50}>
               <BarChart data={stats.byDay} margin={{ top: 4, right: 4, bottom: 0, left: -20 }} barCategoryGap="30%">
                 <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={20} />
@@ -327,7 +329,7 @@ export function AlertsCenter({ initialData, initialStatus = "ALL", initialAlertI
                   <Bar key={level} dataKey={level} name={RISK_META[level].label} stackId="s" fill={RISK_META[level].color} radius={index === RISK_ORDER.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]} maxBarSize={26} />
                 ))}
               </BarChart>
-            </ResponsiveContainer>
+            </ResponsiveChart>
           </div>
         </Panel>
         <Panel title="Active severity" description="Open, acknowledged and escalated">

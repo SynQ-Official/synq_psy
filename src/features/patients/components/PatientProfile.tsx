@@ -4,7 +4,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { differenceInCalendarDays, differenceInYears, format, formatDistanceToNowStrict } from "date-fns";
-import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Activity,
   AlertTriangle,
@@ -69,6 +69,7 @@ import { RISK_META, isUrgent, toRiskLevel } from "@/features/risks/lib/risk";
 import { parsePatientTab, type PatientTab } from "@/features/patients/lib/patient-tabs";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 interface PatientProfileProps {
   patient: PatientDetailResponse;
@@ -515,7 +516,7 @@ function WellbeingChart({ checkins }: { checkins: LifeChartResponse["checkins"] 
             />
           </dl>
           <div className="h-60 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%" debounce={50}>
+            <ResponsiveChart width="100%" height="100%" debounce={50}>
               <ComposedChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: -20 }}>
                 <defs>
                   <linearGradient id={`wb-${metric}`} x1="0" y1="0" x2="0" y2="1">
@@ -529,7 +530,7 @@ function WellbeingChart({ checkins }: { checkins: LifeChartResponse["checkins"] 
                 <Tooltip content={<ChartTooltipShell unit={meta.unit === "h" ? " h" : ""} />} cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }} />
                 <Area type="monotone" dataKey="value" name={meta.label} stroke={meta.color} strokeWidth={2.25} fill={`url(#wb-${metric})`} dot={{ r: 2.5, fill: "#fff", stroke: meta.color, strokeWidth: 1.5 }} activeDot={{ r: 4.5, stroke: "#fff", strokeWidth: 2 }} connectNulls />
               </ComposedChart>
-            </ResponsiveContainer>
+            </ResponsiveChart>
           </div>
         </>
       )}
@@ -563,7 +564,7 @@ function DriftChart({ scores, onOpen }: { scores: LifeChartResponse["driftScores
         <ChartEmpty title="Not enough drift data" hint="Drift is computed as check-ins accumulate." />
       ) : (
         <div className="h-48 w-full min-w-0">
-          <ResponsiveContainer width="100%" height="100%" debounce={50}>
+          <ResponsiveChart width="100%" height="100%" debounce={50}>
             <LineChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: -20 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
@@ -581,7 +582,7 @@ function DriftChart({ scores, onOpen }: { scores: LifeChartResponse["driftScores
                 activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
               />
             </LineChart>
-          </ResponsiveContainer>
+          </ResponsiveChart>
         </div>
       )}
     </Panel>

@@ -7,6 +7,7 @@ import { Panel } from "@/components/layout/Kpi";
 import { Switch } from "@/components/ui/switch";
 import { setAmbienceActivationAction } from "@/features/clinical/actions";
 import type { AmbienceStatus, AmbienceSummary } from "@/lib/api/psychologist";
+import { errorMessage, unwrapped } from "@/lib/api/action-result";
 
 /** "12 min", "1 h 05", or a dash when there was no session. */
 function lengthOf(seconds: number | null) {
@@ -27,11 +28,11 @@ export function AmbiencesPanel({ patientId, status: initial, summary, canEdit }:
   const change = async (active: boolean) => {
     setSaving(true);
     try {
-      const result = await setAmbienceActivationAction(patientId, active);
+      const result = await unwrapped(setAmbienceActivationAction)(patientId, active);
       setStatus(result.data);
       toast.success(active ? "Comfort sounds switched on for this patient" : "Comfort sounds switched off for this patient");
-    } catch {
-      toast.error("Could not change this setting");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not change this setting"));
     } finally {
       setSaving(false);
     }

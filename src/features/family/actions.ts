@@ -1,0 +1,16 @@
+"use server";
+
+import { toResult } from "@/lib/api/action-result";
+import { familyApi, type ApproveFamilyInput, type FamilyPermissions, type FamilyTrack } from "@/lib/api/services/family";
+
+// Every decision returns its result (never throws) so the backend's reason (stale version, missing consent, age rule) reaches the clinician.
+export const approveFamily = async (id: string, input: ApproveFamilyInput) => toResult(() => familyApi.approveFamilyRequest(id, input));
+export const rejectFamily = async (id: string, version: number, reason: string) => toResult(() => familyApi.rejectFamilyRequest(id, version, reason));
+export const suspendFamily = async (id: string, version: number, reason: string) => toResult(() => familyApi.suspendFamilyAccess(id, version, reason));
+export const reinstateFamily = async (id: string, version: number) => toResult(() => familyApi.reinstateFamilyAccess(id, version));
+export const revokeFamily = async (id: string, version: number, reason: string) => toResult(() => familyApi.revokeFamilyAccess(id, version, reason));
+export const updateFamilyPermissions = async (id: string, version: number, permissions: FamilyPermissions) =>
+  toResult(() => familyApi.updateFamilyPermissions(id, version, permissions));
+export const enableChildSignIn = async (id: string, email: string) => toResult(() => familyApi.enableChildSignIn(id, email));
+export const setChildTrack = async (childId: string, track: FamilyTrack, reason: string) => toResult(() => familyApi.setChildTrack(childId, track, reason));
+export const loadFamilyObservations = async (id: string) => toResult(() => familyApi.familyObservations(id));

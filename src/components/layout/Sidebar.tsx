@@ -10,6 +10,7 @@ import {
   Bell,
   CalendarDays,
   ChevronRight,
+  HeartHandshake,
   ChevronsUpDown,
   ClipboardCheck,
   Inbox,
@@ -48,6 +49,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { icon: LayoutDashboard, label: "Overview", path: "/dashboard/overview" },
       { icon: Inbox, label: "Requests", path: "/dashboard/requests", badgeKey: "requests" },
+      { icon: HeartHandshake, label: "Family access", path: "/dashboard/family" },
       { icon: AlertTriangle, label: "Alerts", path: "/dashboard/alerts", badgeKey: "alerts" },
       { icon: UsersRound, label: "Patients", path: "/dashboard/patients" },
       { icon: CalendarDays, label: "Sessions", path: "/dashboard/sessions" },

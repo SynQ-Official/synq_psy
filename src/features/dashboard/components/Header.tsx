@@ -21,6 +21,7 @@ import type { PsychologistNotification, PsychologistProfile } from "@/lib/api/ps
 import { markNotificationReadServer } from "@/features/notifications/actions/notifications";
 import { notificationHref } from "@/features/notifications/lib/notification-links";
 import { cn } from "@/lib/utils";
+import { unwrapped } from "@/lib/api/action-result";
 
 const SECTIONS: Record<string, string> = {
   overview: "Overview",
@@ -45,7 +46,7 @@ function breadcrumbs(pathname: string) {
   const [, , section, detail] = pathname.split("/");
   const crumbs: Array<{ label: string; href?: string }> = [];
   if (section && SECTIONS[section]) crumbs.push({ label: SECTIONS[section], href: detail ? `/dashboard/${section}` : undefined });
-  if (detail) crumbs.push({ label: DETAIL_LABEL[section] ?? "Details" });
+  if (detail) crumbs.push({ label: section === "patients" && detail === "new" ? "Add patient" : (DETAIL_LABEL[section] ?? "Details") });
   return crumbs.length ? crumbs : [{ label: "Overview" }];
 }
 
@@ -67,7 +68,7 @@ export function Header({ profile, notifications, unreadCount, openAlertCount }: 
   const recent = notifications.slice(0, 6);
   // Open the record the notification is about (or the inbox when it has none) and mark it read.
   const openNotification = (item: PsychologistNotification) => {
-    if (!item.read) void markNotificationReadServer(item.id).then(() => router.refresh()).catch(() => undefined);
+    if (!item.read) void unwrapped(markNotificationReadServer)(item.id).then(() => router.refresh()).catch(() => undefined);
     router.push(notificationHref(item) ?? "/dashboard/notifications");
   };
   const crumbs = breadcrumbs(pathname);

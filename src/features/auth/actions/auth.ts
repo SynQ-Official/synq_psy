@@ -96,10 +96,12 @@ export async function registerPsychologist(dto: PsychologistRegisterDto): Promis
   }
 }
 
-export async function logoutPsychologist(): Promise<void> {
+/** `true` once the API has revoked the session and the cookies are gone; `false` leaves the session as it was, to retry. */
+export async function logoutPsychologist(): Promise<boolean> {
   try {
     await psychologistApi.logout();
+    return true;
   } catch {
-    await clearAuthCookies();
+    return false;
   }
 }

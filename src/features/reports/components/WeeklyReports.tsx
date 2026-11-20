@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { DashboardPageHeader } from "@/components/layout/DashboardUI";
 import { KpiCell, KpiGrid, Panel, RatioBar, Segmented } from "@/components/layout/Kpi";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartTooltipShell } from "@/features/dashboard/components/overview/cards";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -24,6 +24,8 @@ import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
 import { TrafficLightBadge } from "@/features/risks/components/RiskBadge";
 import { TRAFFIC_META } from "@/features/risks/lib/risk";
 import { cn } from "@/lib/utils";
+import { errorMessage, unwrapped } from "@/lib/api/action-result";
+import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 type ReportAlert = { id?: string; title?: string; triggeredAt?: string; status?: string; resolution?: string };
 type Filter = "pending" | "reviewed" | "all";
@@ -98,10 +100,10 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
   const acknowledge = async (reportId: string) => {
     setBusy(reportId);
     try {
-      replace(await acknowledgeWeeklyReportAction(reportId));
+      replace(await unwrapped(acknowledgeWeeklyReportAction)(reportId));
       toast.success("Report acknowledged · patient version released");
-    } catch {
-      toast.error("Unable to acknowledge the report");
+    } catch (error) {
+      toast.error(errorMessage(error, "Unable to acknowledge the report"));
     } finally {
       setBusy(null);
     }
@@ -109,11 +111,11 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
 
   const exportReport = async (reportId: string) => {
     try {
-      await exportWeeklyReportAction(reportId);
+      await unwrapped(exportWeeklyReportAction)(reportId);
       toast.success("Export logged. Opening print dialog.");
       window.print();
-    } catch {
-      toast.error("Export failed");
+    } catch (error) {
+      toast.error(errorMessage(error, "Export failed"));
     }
   };
 
@@ -127,15 +129,15 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
     if (!noteReport) return;
     try {
       if (noteKind === "patient") {
-        replace(await annotateWeeklyReportAction(noteReport.id, values.content));
+        replace(await unwrapped(annotateWeeklyReportAction)(noteReport.id, values.content));
       } else {
-        const created = await addReportPrivateNoteAction(noteReport.userId, noteReport.id, values.content);
+        const created = await unwrapped(addReportPrivateNoteAction)(noteReport.userId, noteReport.id, values.content);
         replace({ ...noteReport, notes: [{ id: created.id, title: created.title, content: values.content, createdAt: created.createdAt }, ...(noteReport.notes ?? [])] });
       }
       setNoteReport(null);
       toast.success(noteKind === "patient" ? "Note saved · shown to the patient with the released report" : "Private note saved");
-    } catch {
-      toast.error("Unable to save the note");
+    } catch (error) {
+      toast.error(errorMessage(error, "Unable to save the note"));
     }
   });
 
@@ -330,7 +332,7 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
               <p className="text-sm text-slate-500">No reports yet.</p>
             ) : (
               <div className="h-44 w-full min-w-0">
-                <ResponsiveContainer width="100%" height="100%" debounce={50}>
+                <ResponsiveChart width="100%" height="100%" debounce={50}>
                   <BarChart data={summary.byWeek} margin={{ top: 4, right: 0, bottom: 0, left: -24 }} barCategoryGap="28%">
                     <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="week" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
@@ -340,7 +342,7 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                       <Bar key={light} dataKey={light} name={TRAFFIC_META[light].label} stackId="w" fill={TRAFFIC_META[light].color} radius={index === 2 ? [4, 4, 0, 0] : [0, 0, 0, 0]} maxBarSize={22} />
                     ))}
                   </BarChart>
-                </ResponsiveContainer>
+                </ResponsiveChart>
               </div>
             )}
           </Panel>

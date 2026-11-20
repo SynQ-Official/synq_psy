@@ -10,6 +10,7 @@ import {
   Bell,
   CalendarDays,
   ChevronRight,
+  HeartHandshake,
   ChevronsUpDown,
   ClipboardCheck,
   Inbox,
@@ -48,6 +49,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { icon: LayoutDashboard, label: "Overview", path: "/dashboard/overview" },
       { icon: Inbox, label: "Requests", path: "/dashboard/requests", badgeKey: "requests" },
+      { icon: HeartHandshake, label: "Family access", path: "/dashboard/family" },
       { icon: AlertTriangle, label: "Alerts", path: "/dashboard/alerts", badgeKey: "alerts" },
       { icon: UsersRound, label: "Patients", path: "/dashboard/patients" },
       { icon: CalendarDays, label: "Sessions", path: "/dashboard/sessions" },
@@ -113,12 +115,12 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
 
   const handleLogout = async () => {
     setLoggingOut(true);
-    try {
-      await logoutPsychologist();
-    } finally {
-      router.replace("/signin");
-      router.refresh();
+    if (!(await logoutPsychologist())) {
+      setLoggingOut(false); // the API could not end the session: stay signed in so it can be retried
+      return;
     }
+    router.replace("/signin");
+    router.refresh();
   };
 
   const withTooltip = (key: string, label: string, node: React.ReactNode) =>

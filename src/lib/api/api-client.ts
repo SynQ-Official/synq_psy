@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
-import { API_BASE, TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, AUTH_ENDPOINTS } from "@/lib/api/config";
+import { API_BASE, TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/api/config";
 import { ApiError } from "@/lib/api/errors";
+import { fetchWithTimeout, type FetchOptions } from "@/lib/api/http";
 import { ACCESS_COOKIE_OPTIONS, REFRESH_COOKIE_OPTIONS, refreshSession } from "@/lib/api/refresh";
 
 interface BackendResponse<T> {
@@ -19,220 +20,112 @@ interface BackendErrorResponse {
   statusCode?: number;
 }
 
-async function getCookieStore() {
-  return cookies();
-}
+type Body = { empty: true } | { empty: false; payload: unknown };
 
 async function getAccessToken(): Promise<string | undefined> {
-  const store = await getCookieStore();
-  return store.get(TOKEN_COOKIE)?.value;
-}
-
-export function parseSetCookieFromHeader(setCookie: string | null): Record<string, string> {
-  const result: Record<string, string> = {};
-  if (!setCookie) return result;
-
-  const parts = setCookie.split(';');
-  for (const part of parts) {
-    const eqIdx = part.indexOf('=');
-    if (eqIdx > 0) {
-      const key = part.substring(0, eqIdx).trim();
-      const val = part.substring(eqIdx + 1).trim();
-      if (
-        key &&
-        val &&
-        !['Path', 'Domain', 'Max-Age', 'Expires', 'Secure', 'HttpOnly', 'SameSite'].includes(key)
-      ) {
-        result[key] = val;
-      }
-    }
-  }
-
-  return result;
+  return (await cookies()).get(TOKEN_COOKIE)?.value;
 }
 
 function isWrappedResponse<T>(value: unknown): value is BackendResponse<T> {
-  return Boolean(
-    value &&
-    typeof value === 'object' &&
-    'success' in value &&
-    typeof (value as { success?: unknown }).success === 'boolean',
-  );
+  return Boolean(value && typeof value === "object" && typeof (value as { success?: unknown }).success === "boolean");
 }
 
 function getErrorMessage(payload: unknown): string | undefined {
-  if (!payload || typeof payload !== 'object') return undefined;
-
+  if (!payload || typeof payload !== "object") return undefined;
   const { message, error } = payload as BackendErrorResponse;
-
-  if (Array.isArray(message)) {
-    return message.join(', ');
-  }
-
-  if (typeof message === 'string' && message.trim()) {
-    return message;
-  }
-
-  if (typeof error === 'string' && error.trim()) {
-    return error;
-  }
-
+  if (Array.isArray(message)) return message.join(", ");
+  if (typeof message === "string" && message.trim()) return message;
+  if (typeof error === "string" && error.trim()) return error;
   return undefined;
 }
 
-async function parseResponseBody(res: Response): Promise<unknown | null> {
-  const contentType = res.headers.get('content-type') || '';
-  if (!contentType.includes('application/json')) {
-    return null;
+/** An empty body (204, or a 200 with nothing in it) is a valid answer; a non-JSON body on success is not. */
+async function readBody(res: Response): Promise<Body> {
+  const text = await res.text().catch(() => "");
+  if (!text) return { empty: true };
+  if (!(res.headers.get("content-type") || "").includes("application/json")) {
+    if (res.ok) throw new ApiError("The server returned an unexpected response.", res.status, "UNEXPECTED_RESPONSE");
+    return { empty: true };
   }
-
   try {
-    return await res.json();
+    return { empty: false, payload: JSON.parse(text) };
   } catch {
-    return null;
+    if (res.ok) throw new ApiError("The server returned an unreadable response.", res.status, "UNEXPECTED_RESPONSE");
+    return { empty: true };
   }
-}
-
-function unwrapResponseData<T>(payload: unknown): T | null {
-  if (payload === null) return null;
-  if (isWrappedResponse<T>(payload)) {
-    return payload.success ? payload.data : null;
-  }
-  return payload as T;
 }
 
 export async function setAuthCookies(accessToken: string, refreshToken?: string) {
-  const store = await getCookieStore();
+  const store = await cookies();
   store.set(TOKEN_COOKIE, accessToken, ACCESS_COOKIE_OPTIONS);
   if (refreshToken) store.set(REFRESH_TOKEN_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
 }
 
+export async function getRefreshToken(): Promise<string | undefined> {
+  return (await cookies()).get(REFRESH_TOKEN_COOKIE)?.value;
+}
+
 export async function clearAuthCookies() {
-  const store = await getCookieStore();
+  const store = await cookies();
   store.delete(TOKEN_COOKIE);
   store.delete(REFRESH_TOKEN_COOKIE);
 }
 
 async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = await getRefreshToken();
+  if (!refreshToken) return null;
+
+  const session = await refreshSession(refreshToken);
+  if (!session) return null;
+
+  // Persist the rotated pair where cookies are writable (server actions / route handlers).
+  // During a Server Component render they are read-only; the route proxy refreshes those requests.
   try {
-    const store = await getCookieStore();
-    const refreshToken = store.get(REFRESH_TOKEN_COOKIE)?.value;
-    if (!refreshToken) return null;
-
-    const session = await refreshSession(refreshToken);
-    if (!session) return null;
-
-    // Persist the rotated pair where cookies are writable (server actions / route handlers).
-    // During a Server Component render they are read-only; the route proxy refreshes those requests.
-    try {
-      await setAuthCookies(session.accessToken, session.refreshToken);
-    } catch {
-      // read-only cookie store
-    }
-    return session.accessToken;
+    await setAuthCookies(session.accessToken, session.refreshToken);
   } catch {
-    return null;
+    // read-only cookie store
   }
+  return session.accessToken;
 }
 
-export async function apiClient<T>(
-  endpoint: string,
-  options: RequestInit = {},
-): Promise<T> {
-  const token = await getAccessToken();
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string>),
+/**
+ * One authenticated call to the backend. A 401 triggers a single shared refresh and ONE replay: a 401 means the
+ * request was refused before it ran, so replaying it cannot duplicate a mutation. Any other failure (403, 404, 409,
+ * 422, 429, 5xx, network, timeout) is surfaced as an `ApiError` and never retried.
+ *
+ * Resolves to `undefined` (typed as `T`) when the backend answers with an empty body, so call it with `<void>` for
+ * endpoints that return nothing.
+ */
+export async function apiClient<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body !== undefined && !(options.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  const send = (token: string | undefined) => {
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetchWithTimeout(`${API_BASE}${endpoint}`, { ...options, headers, cache: "no-store" });
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  let res = await fetch(`${API_BASE}${endpoint}`, {
-    ...options,
-    headers,
-    cache: 'no-store',
-  });
-
+  let res = await send(await getAccessToken());
   if (res.status === 401) {
     const newToken = await refreshAccessToken();
-    if (newToken) {
-      headers['Authorization'] = `Bearer ${newToken}`;
-      res = await fetch(`${API_BASE}${endpoint}`, {
-        ...options,
-        headers,
-        cache: 'no-store',
-      });
-    } else {
-      throw new ApiError('Session expired. Please sign in again.', 401, 'UNAUTHORIZED');
-    }
+    if (!newToken) throw new ApiError("Session expired. Please sign in again.", 401, "UNAUTHORIZED");
+    res = await send(newToken);
   }
 
-  const payload = await parseResponseBody(res);
+  const body = await readBody(res);
+  const payload = body.empty ? null : body.payload;
 
   if (!res.ok) {
-    throw new ApiError(
-      getErrorMessage(payload) || `Request failed with status ${res.status}`,
-      (payload as BackendErrorResponse | null)?.statusCode || res.status,
-      (payload as BackendErrorResponse | null)?.code,
-    );
+    const failure = payload as BackendErrorResponse | null;
+    throw new ApiError(getErrorMessage(payload) || `Request failed with status ${res.status}`, failure?.statusCode || res.status, failure?.code);
   }
+  if (body.empty) return undefined as T;
 
-  const data = unwrapResponseData<T>(payload);
-  if (data === null) {
-    throw new ApiError('The server returned an empty response.', res.status, 'EMPTY_RESPONSE');
+  if (isWrappedResponse<T>(payload)) {
+    if (!payload.success) throw new ApiError(getErrorMessage(payload) || "The server reported a failure.", payload.statusCode || res.status);
+    return payload.data;
   }
-  return data;
-}
-
-export async function apiClientFormData<T>(
-  endpoint: string,
-  formData: FormData,
-  method: string = 'POST',
-): Promise<T> {
-  const token = await getAccessToken();
-  const headers: Record<string, string> = {};
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
-  let res = await fetch(`${API_BASE}${endpoint}`, {
-    method,
-    headers,
-    body: formData,
-    cache: 'no-store',
-  });
-
-  if (res.status === 401) {
-    const newToken = await refreshAccessToken();
-    if (newToken) {
-      headers['Authorization'] = `Bearer ${newToken}`;
-      res = await fetch(`${API_BASE}${endpoint}`, {
-        method,
-        headers,
-        body: formData,
-        cache: 'no-store',
-      });
-    } else {
-      throw new ApiError('Session expired. Please sign in again.', 401, 'UNAUTHORIZED');
-    }
-  }
-
-  const payload = await parseResponseBody(res);
-
-  if (!res.ok) {
-    throw new ApiError(
-      getErrorMessage(payload) || 'Request failed',
-      (payload as BackendErrorResponse | null)?.statusCode || res.status,
-      (payload as BackendErrorResponse | null)?.code,
-    );
-  }
-
-  const data = unwrapResponseData<T>(payload);
-  if (data === null) {
-    throw new ApiError('The server returned an empty response.', res.status, 'EMPTY_RESPONSE');
-  }
-  return data;
+  return payload as T;
 }

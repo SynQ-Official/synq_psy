@@ -20,6 +20,7 @@ import {
   MoreHorizontal,
   Search,
   ShieldAlert,
+  UserPlus,
   X,
 } from "lucide-react";
 import type { CaseloadItem, CaseloadQuery, PaginatedResponse, PatientListItem, PatientListQueryDto, PatientStatus } from "@/lib/api/psychologist";
@@ -38,6 +39,7 @@ export type PatientsView = "directory" | "triage";
 
 interface PatientsWorkspaceProps {
   view: PatientsView;
+  canAddPatient: boolean;
   summary: PaginatedResponse<CaseloadItem>;
   directory: PaginatedResponse<PatientListItem> | null;
   triage: PaginatedResponse<CaseloadItem> | null;
@@ -56,7 +58,7 @@ const fullName = (item: { firstName: string; lastName: string | null }) => `${it
 const worsened = (item: CaseloadItem) => item.previousTrafficLight !== null && TRAFFIC_META[item.trafficLight].rank < TRAFFIC_META[item.previousTrafficLight].rank;
 const improved = (item: CaseloadItem) => item.previousTrafficLight !== null && TRAFFIC_META[item.trafficLight].rank > TRAFFIC_META[item.previousTrafficLight].rank;
 
-export function PatientsWorkspace({ view, summary, directory, triage, directoryQuery, triageQuery }: PatientsWorkspaceProps) {
+export function PatientsWorkspace({ view, canAddPatient, summary, directory, triage, directoryQuery, triageQuery }: PatientsWorkspaceProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -107,11 +109,20 @@ export function PatientsWorkspace({ view, summary, directory, triage, directoryQ
           <h1 className="mt-1 text-[1.625rem] font-semibold leading-tight tracking-tight text-slate-900">Patients</h1>
           <p className="mt-1 text-sm text-slate-500">Your full patient directory and a risk-ranked triage view in one place.</p>
         </div>
-        <Button size="sm" asChild>
-          <Link href="/dashboard/sessions">
-            <CalendarPlus size={14} aria-hidden /> Schedule session
-          </Link>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/dashboard/sessions">
+              <CalendarPlus size={14} aria-hidden /> Schedule session
+            </Link>
+          </Button>
+          {canAddPatient && (
+            <Button size="sm" asChild>
+              <Link href="/dashboard/patients/new">
+                <UserPlus size={14} aria-hidden /> Add patient
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
 
       <KpiGrid>
@@ -438,7 +449,7 @@ function RelativeDate({ value }: { value: string | null }) {
   if (!value) return <span className="text-xs text-slate-400">—</span>;
   const date = new Date(value);
   return (
-    <time dateTime={value} title={format(date, "MMM d, yyyy · HH:mm")} className="text-xs text-slate-600">
+    <time suppressHydrationWarning dateTime={value} title={format(date, "MMM d, yyyy · HH:mm")} className="text-xs text-slate-600">
       {formatDistanceToNowStrict(date, { addSuffix: true })}
     </time>
   );

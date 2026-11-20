@@ -1,4 +1,5 @@
 import { API_BASE, AUTH_ENDPOINTS, REFRESH_TOKEN_COOKIE } from "@/lib/api/config";
+import { fetchWithTimeout } from "@/lib/api/http";
 
 /**
  * Session refresh shared by the API client and the route proxy (no `next/headers`).
@@ -35,7 +36,7 @@ export const REFRESH_COOKIE_OPTIONS = {
 const REUSE_WINDOW_MS = 30_000;
 const refreshes = new Map<string, Promise<RefreshedSession | null>>();
 
-function rotatedRefreshToken(res: Response): string | undefined {
+export function rotatedRefreshToken(res: Response): string | undefined {
   const headers = typeof res.headers.getSetCookie === "function" ? res.headers.getSetCookie() : [];
   for (const header of headers) {
     const pair = header.split(";")[0];
@@ -50,10 +51,11 @@ function rotatedRefreshToken(res: Response): string | undefined {
 
 async function callRefresh(refreshToken: string): Promise<RefreshedSession | null> {
   try {
-    const res = await fetch(`${API_BASE}${AUTH_ENDPOINTS.REFRESH}`, {
+    const res = await fetchWithTimeout(`${API_BASE}${AUTH_ENDPOINTS.REFRESH}`, {
       method: "POST",
       headers: { Cookie: `${REFRESH_TOKEN_COOKIE}=${encodeURIComponent(refreshToken)}` },
       cache: "no-store",
+      timeoutMs: 10_000,
     });
     if (!res.ok) return null;
     const payload = (await res.json().catch(() => null)) as

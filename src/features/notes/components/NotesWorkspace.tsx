@@ -110,7 +110,7 @@ export function NotesWorkspace({ overview }: { overview: NotesOverview }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="truncate text-[13px] font-semibold text-slate-900 group-hover:text-teal-700">{note.title ?? "Untitled note"}</p>
-                        <time dateTime={note.createdAt} title={format(new Date(note.createdAt), "MMM d, yyyy · HH:mm")} className="shrink-0 text-[11px] text-slate-500">
+                        <time suppressHydrationWarning dateTime={note.createdAt} title={format(new Date(note.createdAt), "MMM d, yyyy · HH:mm")} className="shrink-0 text-[11px] text-slate-500">
                           {formatDistanceToNowStrict(new Date(note.createdAt), { addSuffix: true })}
                         </time>
                       </div>

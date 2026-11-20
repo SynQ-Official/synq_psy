@@ -4,7 +4,7 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { differenceInCalendarDays, differenceInYears, format, formatDistanceToNowStrict } from "date-fns";
-import { Area, CartesianGrid, ComposedChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, CartesianGrid, ComposedChart, Line, LineChart, Tooltip, XAxis, YAxis } from "recharts";
 import {
   Activity,
   AlertTriangle,
@@ -17,6 +17,7 @@ import {
   Dumbbell,
   FileText,
   Globe,
+  Headphones,
   MessageSquareText,
   NotebookPen,
   Phone,
@@ -30,6 +31,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger, underlineTabsList, underlineT
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type {
+  AmbienceStatus,
+  AmbienceSummary,
   AssessmentDetailResponse,
   AssessmentListItem,
   ClinicalAlert,
@@ -58,6 +61,7 @@ import { AssessmentPanel } from "@/features/assessments/components/AssessmentPan
 import { NotesPanel } from "@/features/notes/components/NotesPanel";
 import { SessionPanel } from "@/features/sessions/components/SessionPanel";
 import { JournalPanel } from "@/features/journal/components/JournalPanel";
+import { AmbiencesPanel } from "@/features/patients/components/AmbiencesPanel";
 import { ConsentPanel, LifeChartPanel } from "@/features/patients/components/LifeChartPanel";
 import { ThresholdsPanel, RelapseSignaturesPanel, MedicationsPanel, TimelinePanel, MessagesPanel, CarePlanPanel, DiagnosisPanel } from "@/features/patients/components/ClinicalPatientPanels";
 import { RiskBadge } from "@/features/risks/components/RiskBadge";
@@ -65,6 +69,7 @@ import { RISK_META, isUrgent, toRiskLevel } from "@/features/risks/lib/risk";
 import { parsePatientTab, type PatientTab } from "@/features/patients/lib/patient-tabs";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 interface PatientProfileProps {
   patient: PatientDetailResponse;
@@ -87,6 +92,9 @@ interface PatientProfileProps {
   profileRole: ClinicianRole;
   openAlerts: ClinicalAlert[];
   emergencyNumber: string | null;
+  /** Comfort sounds: the clinician's switch and the last 30 days. Null when not loaded (another tab) or unavailable. */
+  ambience: AmbienceStatus | null;
+  ambienceSummary: AmbienceSummary | null;
   initialTab?: string;
   initialAssessmentId?: string;
 }
@@ -105,6 +113,7 @@ const TAB_GROUPS: TabDef[][] = [
     { value: "medications", label: "Medications", icon: Pill, roles: ["PSYCHIATRIST"] },
     { value: "thresholds", label: "Thresholds", icon: CircleAlert, roles: ["PSYCHIATRIST"] },
     { value: "relapse", label: "Relapse signature", icon: ShieldCheck },
+    { value: "ambiences", label: "Ambiences", icon: Headphones },
   ],
   [
     { value: "sessions", label: "Sessions", icon: CalendarDays },
@@ -411,6 +420,7 @@ export function PatientProfile(props: PatientProfileProps) {
             <TabsContent value="timeline" className="mt-5"><TimelinePanel patientId={id} events={timeline} /></TabsContent>
             <TabsContent value="care-plan" className="mt-5"><CarePlanPanel patientId={id} initialExercises={exercises} initialGoals={goals} exerciseCatalog={exerciseCatalog} /></TabsContent>
             <TabsContent value="diagnosis" className="mt-5"><DiagnosisPanel patientId={id} initialDiagnoses={diagnoses} canEdit={profileRole === "PSYCHIATRIST"} /></TabsContent>
+            <TabsContent value="ambiences" className="mt-5"><AmbiencesPanel patientId={id} status={props.ambience} summary={props.ambienceSummary} canEdit={profileRole !== "CARE_COORDINATOR"} /></TabsContent>
             <TabsContent value="notes" className="mt-5"><NotesPanel patientId={id} initialNotes={notes} /></TabsContent>
             <TabsContent value="sessions" className="mt-5"><SessionPanel sessions={sessions} /></TabsContent>
           </Tabs>
@@ -506,7 +516,7 @@ function WellbeingChart({ checkins }: { checkins: LifeChartResponse["checkins"] 
             />
           </dl>
           <div className="h-60 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%" debounce={50}>
+            <ResponsiveChart width="100%" height="100%" debounce={50}>
               <ComposedChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: -20 }}>
                 <defs>
                   <linearGradient id={`wb-${metric}`} x1="0" y1="0" x2="0" y2="1">
@@ -520,7 +530,7 @@ function WellbeingChart({ checkins }: { checkins: LifeChartResponse["checkins"] 
                 <Tooltip content={<ChartTooltipShell unit={meta.unit === "h" ? " h" : ""} />} cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }} />
                 <Area type="monotone" dataKey="value" name={meta.label} stroke={meta.color} strokeWidth={2.25} fill={`url(#wb-${metric})`} dot={{ r: 2.5, fill: "#fff", stroke: meta.color, strokeWidth: 1.5 }} activeDot={{ r: 4.5, stroke: "#fff", strokeWidth: 2 }} connectNulls />
               </ComposedChart>
-            </ResponsiveContainer>
+            </ResponsiveChart>
           </div>
         </>
       )}
@@ -554,7 +564,7 @@ function DriftChart({ scores, onOpen }: { scores: LifeChartResponse["driftScores
         <ChartEmpty title="Not enough drift data" hint="Drift is computed as check-ins accumulate." />
       ) : (
         <div className="h-48 w-full min-w-0">
-          <ResponsiveContainer width="100%" height="100%" debounce={50}>
+          <ResponsiveChart width="100%" height="100%" debounce={50}>
             <LineChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: -20 }}>
               <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
@@ -572,7 +582,7 @@ function DriftChart({ scores, onOpen }: { scores: LifeChartResponse["driftScores
                 activeDot={{ r: 5, stroke: "#fff", strokeWidth: 2 }}
               />
             </LineChart>
-          </ResponsiveContainer>
+          </ResponsiveChart>
         </div>
       )}
     </Panel>

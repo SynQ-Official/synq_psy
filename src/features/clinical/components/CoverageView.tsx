@@ -21,6 +21,7 @@ import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
 import { PatientAvatar } from "@/features/dashboard/components/overview/PracticeOverview";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+import { unwrapped } from "@/lib/api/action-result";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -147,7 +148,7 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
 
   const submit = form.handleSubmit(async (values) => {
     try {
-      const result = await createCoverageAction({
+      const result = await unwrapped(createCoverageAction)({
         coveringId: values.coveringId,
         absentId: values.mode === "ABSENCE" ? currentUser.id : values.mode === "COVER" ? values.absentId : undefined,
         type: values.mode === "ON_CALL" ? "ON_CALL" : "LEAVE_COVER",
@@ -166,7 +167,7 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
   const cancel = async (shift: CoverageShift) => {
     setCancellingId(shift.id);
     try {
-      await removeCoverageAction(shift.id);
+      await unwrapped(removeCoverageAction)(shift.id);
       setCoverage((current) => current.filter((item) => item.id !== shift.id));
       toast.success("Shift cancelled");
     } catch (error) {

@@ -23,6 +23,7 @@ import { Panel } from "@/components/layout/Kpi";
 import { ROLE_LABELS } from "@/components/layout/Sidebar";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
+import { unwrapped } from "@/lib/api/action-result";
 
 const profileSchema = z.object({
   firstName: z.string().trim().min(1, "First name is required."),
@@ -87,7 +88,7 @@ function ProfileTab({ profile }: { profile: PsychologistProfile }) {
 
   const save = form.handleSubmit(async (data) => {
     try {
-      const result = await updatePsychologistProfile({
+      const result = await unwrapped(updatePsychologistProfile)({
         firstName: data.firstName,
         lastName: data.lastName,
         phone: data.phone || undefined,
@@ -212,12 +213,12 @@ function SecurityTab({ profile }: { profile: PsychologistProfile }) {
 
   const signOut = async () => {
     setSigningOut(true);
-    try {
-      await logoutPsychologist();
-    } finally {
-      router.replace("/signin");
-      router.refresh();
+    if (!(await logoutPsychologist())) {
+      setSigningOut(false); // the API could not end the session: stay signed in so it can be retried
+      return;
     }
+    router.replace("/signin");
+    router.refresh();
   };
 
   return (

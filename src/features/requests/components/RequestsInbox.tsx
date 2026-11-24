@@ -125,6 +125,7 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
                         {request.patient.nickname}
                         <span className="text-xs font-normal text-slate-500">{request.patient.patientCode}</span>
                         {request.isPrimary && <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-800">Proposed as primary</span>}
+                        {request.requestedByPatientAt && <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-800">Requested by the patient</span>}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
                         {request.patient.age !== null ? `${request.patient.age} y/o · ` : ""}

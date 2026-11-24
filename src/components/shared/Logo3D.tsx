@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-const MARK_SRC = "/vitamind-mark-3d.png";
-const FALLBACK_SRC = "/vitamind-logo-3d.jpeg";
+const MARK_SRC = "/synq-mark-3d.png";
+const FALLBACK_SRC = "/synq-logo-3d.jpeg";
 const MAX_TILT = 14;
 
 /**

@@ -17,6 +17,7 @@ import {
   ChevronUp,
   ClipboardCheck,
   LayoutList,
+  Mail,
   MoreHorizontal,
   Search,
   ShieldAlert,
@@ -115,6 +116,13 @@ export function PatientsWorkspace({ view, canAddPatient, summary, directory, tri
               <CalendarPlus size={14} aria-hidden /> Schedule session
             </Link>
           </Button>
+          {canAddPatient && (
+            <Button size="sm" variant="outline" asChild>
+              <Link href="/dashboard/patients/invitations">
+                <Mail size={14} aria-hidden /> Invitations
+              </Link>
+            </Button>
+          )}
           {canAddPatient && (
             <Button size="sm" asChild>
               <Link href="/dashboard/patients/new">

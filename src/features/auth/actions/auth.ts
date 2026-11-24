@@ -1,6 +1,7 @@
 "use server";
 
-import { clearAuthCookies } from "@/lib/api/api-client";
+import { clearAuthCookies, clearLicenseReviewCookie, setLicenseReviewCookie } from "@/lib/api/api-client";
+import { licenseRejectionToken } from "@/features/auth/lib/license-review";
 import { psychologistApi, type PsychologistAuthUser, type PsychologistRegisterDto, type PsychologistRegistrationResponse, type TwoFactorEnrollment } from "@/lib/api/psychologist";
 
 const CLINICIAN_ROLES = ["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE", "CARE_COORDINATOR"];
@@ -9,7 +10,9 @@ export type LoginResult =
   | { success: true; user: PsychologistAuthUser }
   | { success: false; error: string }
   | { requires2fa: true; tempToken: string }
-  | { requires2faSetup: true; setupToken: string };
+  | { requires2faSetup: true; setupToken: string }
+  /** The licence was rejected: the review token is in an httpOnly cookie; open /license-review. */
+  | { requiresLicenseReview: true };
 
 export async function loginPsychologist(email: string, password: string): Promise<LoginResult> {
   if (!email || !password) {
@@ -28,8 +31,15 @@ export async function loginPsychologist(email: string, password: string): Promis
       await clearAuthCookies();
       return { success: false, error: "This account is not authorized to access the clinician portal." };
     }
+    // A normal session supersedes any licence-review token left from an earlier rejected sign-in.
+    await clearLicenseReviewCookie();
     return { success: true, user: response.user };
   } catch (error) {
+    const licenseToken = licenseRejectionToken(error);
+    if (licenseToken) {
+      await setLicenseReviewCookie(licenseToken);
+      return { requiresLicenseReview: true };
+    }
     return {
       success: false,
       error: error instanceof Error ? error.message : "Sign-in failed. Please try again.",
@@ -47,6 +57,7 @@ export async function verifyPsychologist2fa(
       await clearAuthCookies();
       return { success: false, error: "This account is not authorized to access the clinician portal." };
     }
+    await clearLicenseReviewCookie();
     return { success: true, user: response.user };
   } catch (error) {
     return {

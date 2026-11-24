@@ -96,7 +96,7 @@ export function describeFailure(error: { status: number; code?: string; message:
   }
   if (status === 401) return { title: "Your session has expired", message: "Sign in again, then retry. Nothing was created.", blocking: true };
   if (status === 403) return { title: "You can't add patients", message: message || "Your role does not allow creating patients. Ask a clinical administrator.", blocking: true };
-  if (code === "ACCOUNT_EXISTS") return { title: "This patient already has an account", message: "No new record was created. Use a different address, or ask the VitaMind team to link the existing patient to you.", field: "email" };
+  if (code === "ACCOUNT_EXISTS") return { title: "This patient already has an account", message: "No new record was created. Use a different address, or ask the SynQ team to link the existing patient to you.", field: "email" };
   if (code === "NICKNAME_TAKEN") return { title: "That nickname is taken", message: "Choose another nickname, or leave it empty to generate one.", field: "nickname" };
   if (status === 409) return { title: "Conflict", message };
   if (status === 429) return { title: "Too many attempts", message: "You've reached the hourly limit for adding patients. Wait a while before trying again." };

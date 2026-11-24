@@ -106,7 +106,7 @@ export function PsyTwoFactorSetup({
     const url = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "vitamind-recovery-codes.txt";
+    link.download = "synq-recovery-codes.txt";
     document.body.appendChild(link);
     link.click();
     link.remove();

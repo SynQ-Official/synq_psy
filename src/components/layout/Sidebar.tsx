@@ -9,6 +9,7 @@ import {
   BarChart3,
   Bell,
   CalendarDays,
+  CalendarOff,
   ChevronRight,
   HeartHandshake,
   ChevronsUpDown,
@@ -67,6 +68,7 @@ const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
   {
     label: "Practice",
     items: [
+      { icon: CalendarOff, label: "My availability", path: "/dashboard/availability" },
       { icon: ShieldPlus, label: "Coverage", path: "/dashboard/coverage" },
       { icon: Bell, label: "Notifications", path: "/dashboard/notifications", badgeKey: "notifications" },
     ],

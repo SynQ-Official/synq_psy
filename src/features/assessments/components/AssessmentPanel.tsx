@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { format } from "date-fns";
 import { toast } from "sonner";
-import { Bot, ClipboardCheck, MessageSquareQuote, PenLine, Sparkles } from "lucide-react";
+import { Bot, ClipboardCheck, ListChecks, PenLine, Sparkles } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -123,6 +123,7 @@ export function AssessmentPanel({
   }
 
   const risk = toRiskLevel(detail?.riskLevel);
+  const summaryRisk = toRiskLevel(detail?.clinicalSummary.riskLevel);
   const review = detail?.professionalReview ?? null;
 
   return (
@@ -252,32 +253,43 @@ export function AssessmentPanel({
               )}
             </Panel>
 
-            {/* Transcript */}
+            {/* Structured summary (verbatim answers are withheld for patient privacy) */}
             <Panel
               title={
                 <span className="flex items-center gap-2">
-                  <MessageSquareQuote size={16} aria-hidden className="text-slate-500" /> Patient responses
+                  <ListChecks size={16} aria-hidden className="text-slate-500" /> Structured summary
                 </span>
               }
-              description={`${detail.patientResponses?.length ?? 0} answers · stage ${detail.stage}`}
+              description={`${detail.clinicalSummary.responseCount} answers given (verbatim not shown to protect the patient's privacy)`}
             >
-              {(detail.patientResponses ?? []).length === 0 ? (
-                <p className="text-sm text-slate-500">No responses recorded.</p>
-              ) : (
-                <ol className="space-y-4">
-                  {[...detail.patientResponses]
-                    .sort((a, b) => a.sequence - b.sequence)
-                    .map((response) => (
-                      <li key={response.messageId} className="flex gap-3">
-                        <span className="tabular flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[11px] font-semibold text-slate-600">{response.sequence}</span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-slate-500">{response.question ?? "Open response"}</p>
-                          <p className="mt-1 break-words rounded-xl rounded-tl-sm bg-slate-50 px-3.5 py-2.5 text-sm leading-6 text-slate-800 ring-1 ring-slate-200/70">{response.answer}</p>
-                        </div>
-                      </li>
+              <p className="text-sm font-medium text-slate-800">{detail.clinicalSummary.label}</p>
+              <p className="mt-0.5 text-xs text-slate-500">Non-diagnostic: for clinical reference only.</p>
+              <dl className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200/80">
+                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
+                  <dt className="text-xs font-medium text-slate-500">Orientation</dt>
+                  <dd className="text-sm text-slate-800">{detail.clinicalSummary.orientation ?? "—"}</dd>
+                </div>
+                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
+                  <dt className="text-xs font-medium text-slate-500">Risk level</dt>
+                  <dd className="text-sm text-slate-800">
+                    {summaryRisk ? <RiskBadge level={summaryRisk} /> : detail.clinicalSummary.riskLevel ?? "—"}
+                  </dd>
+                </div>
+                <div className="grid gap-1 px-4 py-3 sm:grid-cols-[180px_minmax(0,1fr)] sm:gap-4">
+                  <dt className="text-xs font-medium text-slate-500">AI summary</dt>
+                  <dd className="text-sm leading-6 text-slate-800">{detail.clinicalSummary.aiSummary ?? "—"}</dd>
+                </div>
+              </dl>
+              {(() => {
+                const patterns = detail.clinicalSummary.observedPatterns.map(patternText).filter((text): text is string => text !== null);
+                return patterns.length > 0 && (
+                  <ul className="mt-4 flex flex-wrap gap-2">
+                    {patterns.map((text, index) => (
+                      <li key={index}><Badge>{text}</Badge></li>
                     ))}
-                </ol>
-              )}
+                  </ul>
+                );
+              })()}
             </Panel>
           </>
         )}
@@ -333,6 +345,17 @@ export function AssessmentPanel({
       </Dialog>
     </div>
   );
+}
+
+// Observed patterns are untyped on the wire: keep plain strings and objects with a readable field, skip the rest.
+function patternText(item: unknown): string | null {
+  if (typeof item === "string") return item.trim() || null;
+  if (item && typeof item === "object") {
+    const record = item as Record<string, unknown>;
+    const text = [record.label, record.name, record.pattern].find((value): value is string => typeof value === "string" && value.trim() !== "");
+    return text ?? null;
+  }
+  return null;
 }
 
 function Meta({ label, value }: { label: string; value: React.ReactNode }) {

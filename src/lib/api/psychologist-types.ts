@@ -390,6 +390,7 @@ export interface AssignmentRequest {
     requestedAt: string;
     respondedAt: string | null;
     declineReason: string | null;
+    requestedByPatientAt: string | null;
     patient: {
         id: string;
         patientCode: string;
@@ -629,13 +630,15 @@ export interface AssessmentDetailResponse {
     orientation: string | null;
     riskLevel: string | null;
     confidence: number | null;
-    patientResponses: Array<{
-        messageId: string;
-        sequence: number;
-        question: string | null;
-        answer: string;
-        createdAt: string;
-    }>;
+    clinicalSummary: {
+        label: string;
+        orientation: string | null;
+        riskLevel: string | null;
+        confidence: number | null;
+        observedPatterns: unknown[];
+        aiSummary: string | null;
+        responseCount: number;
+    };
     aiAnalysis: {
         agent: 'MIRA';
         label: string;
@@ -812,4 +815,76 @@ export interface CreateInvitationResponse {
     email: string;
     expiresAt: string;
     delivered: boolean;
+}
+
+/** Licence review of a clinician whose licence was rejected (`POST /auth/psychologist/license/status`). */
+export interface LicenseStatus {
+    firstName: string;
+    licenseNumber: string;
+    rejectionReason: string | null;
+    rejectedAt: string | null;
+}
+
+export interface LicenseResubmitDto {
+    license_token: string;
+    licenseNumber: string;
+    note?: string;
+}
+
+export interface LicenseResubmitResponse {
+    status: 'PENDING';
+}
+
+export type PatientInvitationStatus = 'pending' | 'expired' | 'accepted' | 'revoked';
+export type PatientInvitationFilter = PatientInvitationStatus | 'all';
+
+/** One row of `GET /psychologist/invitations`. */
+export interface PatientInvitation {
+    id: string;
+    email: string;
+    track: ClinicalTrack | null;
+    status: PatientInvitationStatus;
+    expiresAt: string;
+    createdAt: string;
+    acceptedAt: string | null;
+    revokedAt: string | null;
+}
+
+export interface ResendInvitationResponse {
+    invitationId: string;
+    email: string;
+    expiresAt: string;
+    delivered: boolean;
+}
+
+export interface RevokeInvitationResponse {
+    invitationId: string;
+    revokedAt: string;
+}
+
+/**
+ * Lumina insights (P2.09): longitudinal figures from the patient's own data, each with its observation count, window and
+ * uncertainty. Sections appear only while the patient shares that data. Never text (no journal content, nothing from Mira).
+ */
+export type InsightRating = "USEFUL" | "NOT_USEFUL" | "INCORRECT";
+export type InsightUncertainty = "low" | "moderate" | "high";
+export type InsightSource = { module: string; provenance: "PATIENT" };
+
+export type LuminaInsight =
+    | { key: string; kind: "trend"; metric: "mood" | "energy" | "focus" | "sleepHours"; mean7d: number | null; mean30d: number | null; delta: number | null;
+        direction: "up" | "down" | "stable" | "insufficient"; observations7d: number; observations30d: number; uncertainty: InsightUncertainty; sources: InsightSource[] }
+    | { key: string; kind: "signals"; signals: { signal: string; days: number }[]; analyses30d: number; uncertainty: InsightUncertainty; sources: InsightSource[] }
+    | { key: string; kind: "engagement"; completions7d: number; completions30d: number; usefulnessAvg: number | null; ratings30d: number; uncertainty: InsightUncertainty; sources: InsightSource[] };
+
+export interface LuminaInsights {
+    label: string;
+    ruleSetVersion: string;
+    generatedAt: string;
+    track: "ADHD" | "BIPOLAR" | "SCHIZOPHRENIA" | "UNSPECIFIED";
+    provenance: "PATIENT";
+    sufficiency: "insufficient" | "partial" | "ok";
+    safetySignal: boolean;
+    sharing: { sleep: boolean; journal: boolean; activities: boolean };
+    insights: LuminaInsight[];
+    myRatings: Record<string, { rating: InsightRating; at: string }>;
 }

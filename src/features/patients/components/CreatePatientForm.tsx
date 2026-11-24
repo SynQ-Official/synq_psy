@@ -229,7 +229,7 @@ function Confirmation({ done, onAnother }: { done: Done; onAnother: () => void }
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             {account
-              ? `${done.data.patient.nickname} (VM-${done.data.patient.patientNumber}) · ${done.data.patient.email}`
+              ? `${done.data.patient.nickname} (SQ-${done.data.patient.patientNumber}) · ${done.data.patient.email}`
               : done.data.email}
           </p>
         </div>

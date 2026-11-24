@@ -32,10 +32,10 @@ function formatRecoveryCode(value: string): string {
   return clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean;
 }
 
-export default function AuthScreen() {
+export default function AuthScreen({ notice }: { notice?: string }) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(notice ?? null);
   const [step, setStep] = useState<Step>("credentials");
   const [tempToken, setTempToken] = useState<string | null>(null);
   const [setupToken, setSetupToken] = useState<string | null>(null);
@@ -72,6 +72,10 @@ export default function AuthScreen() {
     if ("requires2faSetup" in result) {
       setSetupToken(result.setupToken);
       setStep("setup");
+      return;
+    }
+    if ("requiresLicenseReview" in result) {
+      router.replace("/license-review");
       return;
     }
     if (!result.success) {

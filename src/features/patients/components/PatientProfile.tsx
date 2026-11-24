@@ -24,6 +24,7 @@ import {
   Pill,
   ShieldCheck,
   Stethoscope,
+  Sparkles,
   Target,
   type LucideIcon,
 } from "lucide-react";
@@ -33,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import type {
   AmbienceStatus,
   AmbienceSummary,
+  LuminaInsights,
   AssessmentDetailResponse,
   AssessmentListItem,
   ClinicalAlert,
@@ -62,6 +64,7 @@ import { NotesPanel } from "@/features/notes/components/NotesPanel";
 import { SessionPanel } from "@/features/sessions/components/SessionPanel";
 import { JournalPanel } from "@/features/journal/components/JournalPanel";
 import { AmbiencesPanel } from "@/features/patients/components/AmbiencesPanel";
+import { LuminaInsightsPanel } from "@/features/patients/components/LuminaInsightsPanel";
 import { ConsentPanel, LifeChartPanel } from "@/features/patients/components/LifeChartPanel";
 import { ThresholdsPanel, RelapseSignaturesPanel, MedicationsPanel, TimelinePanel, MessagesPanel, CarePlanPanel, DiagnosisPanel } from "@/features/patients/components/ClinicalPatientPanels";
 import { RiskBadge } from "@/features/risks/components/RiskBadge";
@@ -95,6 +98,7 @@ interface PatientProfileProps {
   /** Comfort sounds: the clinician's switch and the last 30 days. Null when not loaded (another tab) or unavailable. */
   ambience: AmbienceStatus | null;
   ambienceSummary: AmbienceSummary | null;
+  luminaInsights: LuminaInsights | null;
   initialTab?: string;
   initialAssessmentId?: string;
 }
@@ -114,6 +118,7 @@ const TAB_GROUPS: TabDef[][] = [
     { value: "thresholds", label: "Thresholds", icon: CircleAlert, roles: ["PSYCHIATRIST"] },
     { value: "relapse", label: "Relapse signature", icon: ShieldCheck },
     { value: "ambiences", label: "Ambiences", icon: Headphones },
+    { value: "lumina", label: "Lumina insights", icon: Sparkles },
   ],
   [
     { value: "sessions", label: "Sessions", icon: CalendarDays },
@@ -421,6 +426,7 @@ export function PatientProfile(props: PatientProfileProps) {
             <TabsContent value="care-plan" className="mt-5"><CarePlanPanel patientId={id} initialExercises={exercises} initialGoals={goals} exerciseCatalog={exerciseCatalog} /></TabsContent>
             <TabsContent value="diagnosis" className="mt-5"><DiagnosisPanel patientId={id} initialDiagnoses={diagnoses} canEdit={profileRole === "PSYCHIATRIST"} /></TabsContent>
             <TabsContent value="ambiences" className="mt-5"><AmbiencesPanel patientId={id} status={props.ambience} summary={props.ambienceSummary} canEdit={profileRole !== "CARE_COORDINATOR"} /></TabsContent>
+            <TabsContent value="lumina" className="mt-5"><LuminaInsightsPanel patientId={id} insights={props.luminaInsights} /></TabsContent>
             <TabsContent value="notes" className="mt-5"><NotesPanel patientId={id} initialNotes={notes} /></TabsContent>
             <TabsContent value="sessions" className="mt-5"><SessionPanel sessions={sessions} /></TabsContent>
           </Tabs>

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const jar = new Map<string, string>([["vitamind_token", "tok"]]);
+const jar = new Map<string, string>([["synq_token", "tok"]]);
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: (n: string) => (jar.has(n) ? { value: jar.get(n) } : undefined), set: () => undefined, delete: () => undefined }),
 }));

@@ -1,6 +1,7 @@
 import { authApi } from '@/lib/api/services/auth';
 import { availabilityApi } from '@/lib/api/services/availability';
 import { clinicalApi } from '@/lib/api/services/clinical';
+import { invitationsApi } from '@/lib/api/services/invitations';
 import { monitoringApi } from '@/lib/api/services/monitoring';
 import { notesApi } from '@/lib/api/services/notes';
 import { patientsApi } from '@/lib/api/services/patients';
@@ -23,4 +24,5 @@ export const psychologistApi = {
     ...monitoringApi,
     ...sessionsApi,
     ...availabilityApi,
+    ...invitationsApi,
 };

@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AuthField, FormAlert } from "@/features/auth/components/AuthField";
+import { PasswordChecklist } from "@/features/auth/components/PasswordChecklist";
+import { clinicianPasswordSchema, evaluateClinicianPassword } from "@/features/auth/password";
 import { cn } from "@/lib/utils";
 
 const ROLE_LABELS: Record<ClinicianRole, string> = {
@@ -42,7 +44,7 @@ const signupSchema = z
       .trim()
       .optional()
       .refine((value) => !value || /^\+?[\d\s()-]{7,20}$/.test(value), "Enter a valid phone number."),
-    password: z.string().min(8, "Use at least 8 characters."),
+    password: clinicianPasswordSchema,
     authority: z.enum(["DOH_ABU_DHABI", "DHA", "MOHAP", "OTHER"]),
     authorityName: z.string().trim().optional(),
     licenseNumber: z.string().trim().min(1, "Enter your license number."),
@@ -63,10 +65,10 @@ const STEPS = [
   { title: "License & consent", fields: ["authority", "authorityName", "licenseNumber", "clinicalRole", "termsAccepted", "safetyAlertsAccepted", "monitoringNoticeAccepted"] },
 ] as const satisfies ReadonlyArray<{ title: string; fields: ReadonlyArray<keyof SignupValues> }>;
 
+/** Share of the policy rules met (0 to 5), drawn as a bar; the checklist stays the authoritative guide. */
 function passwordStrength(value: string) {
-  const checks = [value.length >= 8, /[A-Z]/.test(value) && /[a-z]/.test(value), /\d/.test(value), /[^A-Za-z0-9]/.test(value)];
-  const score = checks.filter(Boolean).length;
-  return { score, label: ["Too short", "Weak", "Fair", "Good", "Strong"][score] };
+  const score = evaluateClinicianPassword(value).filter((rule) => rule.passed).length;
+  return { score, label: ["Not met", "Weak", "Fair", "Good", "Strong", "Strong"][score] };
 }
 
 export function SignupScreen() {
@@ -184,24 +186,26 @@ export function SignupScreen() {
                 revealable
                 autoComplete="new-password"
                 error={errors.password?.message}
-                hint={
-                  <span className="flex items-center gap-2">
-                    <span className="flex flex-1 gap-1" aria-hidden>
-                      {[1, 2, 3, 4].map((level) => (
-                        <span
-                          key={level}
-                          className={cn(
-                            "h-1 flex-1 rounded-full transition-colors",
-                            strength.score >= level ? (strength.score <= 1 ? "bg-red-400" : strength.score === 2 ? "bg-amber-400" : "bg-emerald-500") : "bg-slate-200",
-                          )}
-                        />
-                      ))}
-                    </span>
-                    <span className="w-16 text-right">{password ? strength.label : "8+ chars"}</span>
-                  </span>
-                }
+                aria-describedby="password-rules"
                 {...register("password")}
               />
+              <div className="space-y-2">
+                <span className="flex items-center gap-2" aria-hidden>
+                  <span className="flex flex-1 gap-1">
+                    {[1, 2, 3, 4, 5].map((level) => (
+                      <span
+                        key={level}
+                        className={cn(
+                          "h-1 flex-1 rounded-full transition-colors",
+                          strength.score >= level ? (strength.score <= 2 ? "bg-amber-400" : "bg-emerald-500") : "bg-slate-200",
+                        )}
+                      />
+                    ))}
+                  </span>
+                  <span className="w-16 text-right text-xs text-slate-500">{password ? strength.label : ""}</span>
+                </span>
+                <PasswordChecklist id="password-rules" value={password ?? ""} />
+              </div>
               <Button type="button" size="lg" className="mt-2 w-full" onClick={next}>
                 Continue <ArrowRight size={16} aria-hidden />
               </Button>

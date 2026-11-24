@@ -64,7 +64,7 @@ SynQ Psy gives clinicians and care teams one place to follow a patient over time
 **Prerequisites:** Node.js 20+, npm 10+, and access to a running SynQ API for live data.
 
 ```bash
-cd vitamind_psy
+cd synq_psy
 npm install
 npm run dev
 ```
@@ -133,7 +133,7 @@ Server Components are preferred by default; Client Components are used where bro
 ## Project structure
 
 ```text
-vitamind_psy/
+synq_psy/
 ├── src/
 │   ├── app/            Routes and layouts: (auth), (dashboard), access-denied
 │   ├── components/     Shared UI components

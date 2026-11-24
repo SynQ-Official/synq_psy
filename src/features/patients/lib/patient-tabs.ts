@@ -11,6 +11,7 @@ export const PATIENT_TABS = [
   "care-plan",
   "diagnosis",
   "ambiences",
+  "lumina",
   "notes",
   "sessions",
 ] as const;

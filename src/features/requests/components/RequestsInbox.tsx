@@ -13,30 +13,35 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DashboardPageHeader } from "@/components/layout/DashboardUI";
 import { KpiCell, KpiGrid, Panel, Segmented } from "@/components/layout/Kpi";
 import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
-import { PatientAvatar } from "@/features/dashboard/components/overview/PracticeOverview";
+import { PatientAvatar } from "@/features/dashboard/components/overview/PatientAvatar";
 import { useNow } from "@/hooks/use-now";
+import { useI18n } from "@/i18n/I18nProvider";
+import { DATE_LOCALES } from "@/i18n/format";
+import type { TKey } from "@/i18n/messages";
 import { cn } from "@/lib/utils";
 
 const HOUR = 3_600_000;
 const LATE_AFTER_HOURS = 48;
 const REASON_MAX = 300;
 
-const VIEWS: ReadonlyArray<{ value: AssignmentRequestView; label: string }> = [
-  { value: "AWAITING_ME", label: "Waiting for you" },
-  { value: "AWAITING_PATIENT", label: "Waiting for the patient" },
-  { value: "DECLINED", label: "Declined" },
-];
+const VIEWS: AssignmentRequestView[] = ["AWAITING_ME", "AWAITING_PATIENT", "DECLINED"];
+const VIEW_LABEL: Record<AssignmentRequestView, TKey> = {
+  AWAITING_ME: "inbox.requests.views.AWAITING_ME",
+  AWAITING_PATIENT: "inbox.requests.views.AWAITING_PATIENT",
+  DECLINED: "inbox.requests.views.DECLINED",
+};
 
 const STEPS = [
-  { icon: UserRoundPlus, title: "The SynQ team proposes a patient", text: "You see a pseudonymous code and a nickname. Nothing clinical." },
-  { icon: UserCheck, title: "You accept or decline", text: "Decline if your caseload is full or the match is wrong: the team will route the patient elsewhere." },
-  { icon: ShieldCheck, title: "The patient consents", text: "They choose what to share and accept the 24/7 notice. Care starts, and the patient appears in your list." },
-];
+  { icon: UserRoundPlus, title: "inbox.requests.steps.propose.title", text: "inbox.requests.steps.propose.text" },
+  { icon: UserCheck, title: "inbox.requests.steps.decide.title", text: "inbox.requests.steps.decide.text" },
+  { icon: ShieldCheck, title: "inbox.requests.steps.consent.title", text: "inbox.requests.steps.consent.text" },
+] as const;
 
 export function RequestsInbox({ list, view }: { list: AssignmentRequestList; view: AssignmentRequestView }) {
   const router = useRouter();
   const now = useNow();
   const pathname = usePathname();
+  const { t, locale } = useI18n();
   const [pending, startTransition] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [declining, setDeclining] = useState<AssignmentRequest | null>(null);
@@ -44,15 +49,16 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
 
   const refresh = () => startTransition(() => router.refresh());
   const go = (next: AssignmentRequestView) => router.push(next === "AWAITING_ME" ? pathname : `${pathname}?view=${next}`);
+  const ago = (iso: string | null) => (iso ? formatDistanceToNowStrict(new Date(iso), { addSuffix: true, locale: DATE_LOCALES[locale] }) : "");
 
   const accept = async (request: AssignmentRequest) => {
     setBusyId(request.assignmentId);
     try {
       await acceptAssignmentRequest(request.assignmentId);
-      toast.success(`${request.patient.patientCode} accepted`, { description: "The patient was asked to consent. They will appear in your list once they do." });
+      toast.success(t("inbox.requests.toast.accepted", { code: request.patient.patientCode }), { description: t("inbox.requests.toast.acceptedHint") });
       refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to accept this request");
+      toast.error(error instanceof Error ? error.message : t("inbox.requests.toast.acceptFailed"));
       refresh();
     } finally {
       setBusyId(null);
@@ -64,12 +70,12 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
     setBusyId(declining.assignmentId);
     try {
       await declineAssignmentRequest(declining.assignmentId, reason.trim());
-      toast.success(`${declining.patient.patientCode} declined`, { description: "The SynQ team was told to route the patient elsewhere." });
+      toast.success(t("inbox.requests.toast.declined", { code: declining.patient.patientCode }), { description: t("inbox.requests.toast.declinedHint") });
       setDeclining(null);
       setReason("");
       refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to decline this request");
+      toast.error(error instanceof Error ? error.message : t("inbox.requests.toast.declineFailed"));
     } finally {
       setBusyId(null);
     }
@@ -79,35 +85,54 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader
-        eyebrow="Practice"
-        title="Patient requests"
-        description="Patients the SynQ team proposes to you. Answer before care can start; the patient is only asked once you accept."
-      />
+      <DashboardPageHeader eyebrow={t("inbox.practice")} title={t("inbox.requests.title")} description={t("inbox.requests.description")} />
 
       <KpiGrid className="xl:grid-cols-3">
         <KpiCell
-          label="Waiting for you"
+          label={t("inbox.requests.kpi.waiting")}
           value={list.awaitingMe}
           tone={list.awaitingMe ? "warning" : undefined}
-          hint={oldest !== null ? `Oldest asked ${oldest}h ago` : list.awaitingMe ? "Open the first tab" : "Nothing to answer"}
+          hint={
+            oldest !== null
+              ? t("inbox.requests.kpi.oldestAsked", { hours: oldest })
+              : t(list.awaitingMe ? "inbox.requests.kpi.openFirstTab" : "inbox.requests.kpi.nothingToAnswer")
+          }
           icon={<Inbox size={15} aria-hidden />}
         />
-        <KpiCell label="In this view" value={list.total} hint={VIEWS.find((v) => v.value === view)?.label} />
-        <KpiCell label="Response target" value={`${LATE_AFTER_HOURS}`} unit="h" hint="Older requests are flagged to the team" icon={<Clock size={15} aria-hidden />} />
+        <KpiCell label={t("inbox.requests.kpi.inView")} value={list.total} hint={t(VIEW_LABEL[view])} />
+        <KpiCell
+          label={t("inbox.requests.kpi.responseTarget")}
+          value={`${LATE_AFTER_HOURS}`}
+          unit="h"
+          hint={t("inbox.requests.kpi.responseTargetHint")}
+          icon={<Clock size={15} aria-hidden />}
+        />
       </KpiGrid>
 
       <Panel
-        title="Requests"
-        description={view === "AWAITING_ME" ? "Oldest first" : "Most recent first"}
-        action={<Segmented label="Request view" value={view} onChange={go} options={VIEWS.map((v) => ({ ...v, count: v.value === "AWAITING_ME" ? list.awaitingMe : undefined }))} />}
+        title={t("inbox.requests.panel.title")}
+        description={t(view === "AWAITING_ME" ? "inbox.requests.panel.oldestFirst" : "inbox.requests.panel.recentFirst")}
+        action={
+          <Segmented
+            label={t("inbox.requests.viewLabel")}
+            value={view}
+            onChange={go}
+            options={VIEWS.map((v) => ({ value: v, label: t(VIEW_LABEL[v]), count: v === "AWAITING_ME" ? list.awaitingMe : undefined }))}
+          />
+        }
         flush
       >
         {list.data.length === 0 ? (
           <div className="px-5 pb-5">
             <ChartEmpty
-              title={view === "AWAITING_ME" ? "No request is waiting for you" : view === "AWAITING_PATIENT" ? "No patient is being asked to consent" : "You have not declined any request"}
-              hint={view === "AWAITING_ME" ? "When the team proposes a patient, you are notified and it appears here." : "Nothing to show yet."}
+              title={t(
+                view === "AWAITING_ME"
+                  ? "inbox.requests.empty.awaitingMe"
+                  : view === "AWAITING_PATIENT"
+                    ? "inbox.requests.empty.awaitingPatient"
+                    : "inbox.requests.empty.declined",
+              )}
+              hint={t(view === "AWAITING_ME" ? "inbox.requests.empty.awaitingMeHint" : "inbox.requests.empty.otherHint")}
             />
           </div>
         ) : (
@@ -116,6 +141,8 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
               const waitingH = Math.floor((now - new Date(request.requestedAt).getTime()) / HOUR);
               const late = request.stage === "AWAITING_ME" && waitingH >= LATE_AFTER_HOURS;
               const busy = busyId === request.assignmentId;
+              const memberYear = new Date(request.patient.memberSince).getFullYear();
+              const language = request.patient.preferredLanguage.toUpperCase();
               return (
                 <li key={request.assignmentId} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-center gap-3">
@@ -124,29 +151,32 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
                       <p className="flex flex-wrap items-center gap-x-2 truncate text-sm font-semibold text-slate-900">
                         {request.patient.nickname}
                         <span className="text-xs font-normal text-slate-500">{request.patient.patientCode}</span>
-                        {request.isPrimary && <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-800">Proposed as primary</span>}
-                        {request.requestedByPatientAt && <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-800">Requested by the patient</span>}
+                        {request.isPrimary && <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-medium text-teal-800">{t("inbox.requests.row.primary")}</span>}
+                        {request.requestedByPatientAt && <span className="rounded-md bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-800">{t("inbox.requests.row.byPatient")}</span>}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        {request.patient.age !== null ? `${request.patient.age} y/o · ` : ""}
-                        {request.patient.preferredLanguage.toUpperCase()} · member since {new Date(request.patient.memberSince).getFullYear()}
+                        {request.patient.age !== null
+                          ? t("inbox.requests.row.meta", { age: request.patient.age, language, year: memberYear })
+                          : t("inbox.requests.row.metaNoAge", { language, year: memberYear })}
                       </p>
                       <p className={cn("mt-0.5 text-xs", late ? "font-medium text-amber-700" : "text-slate-500")}>
                         {request.stage === "DECLINED"
-                          ? `Declined ${request.respondedAt ? formatDistanceToNowStrict(new Date(request.respondedAt), { addSuffix: true }) : ""}${request.declineReason ? ` · “${request.declineReason}”` : ""}`
+                          ? request.declineReason
+                            ? t("inbox.requests.row.declinedReason", { when: ago(request.respondedAt), reason: request.declineReason })
+                            : t("inbox.requests.row.declined", { when: ago(request.respondedAt) })
                           : request.stage === "AWAITING_PATIENT"
-                            ? `You accepted ${request.respondedAt ? formatDistanceToNowStrict(new Date(request.respondedAt), { addSuffix: true }) : ""} · waiting for the patient's consent`
-                            : `Asked ${formatDistanceToNowStrict(new Date(request.requestedAt), { addSuffix: true })}${late ? " · overdue" : ""}`}
+                            ? t("inbox.requests.row.accepted", { when: ago(request.respondedAt) })
+                            : t(late ? "inbox.requests.row.askedOverdue" : "inbox.requests.row.asked", { when: ago(request.requestedAt) })}
                       </p>
                     </div>
                   </div>
                   {request.stage === "AWAITING_ME" && (
                     <div className="flex shrink-0 gap-2">
                       <Button size="sm" variant="secondary" disabled={busy || pending} onClick={() => { setReason(""); setDeclining(request); }}>
-                        <X size={14} aria-hidden /> Decline
+                        <X size={14} aria-hidden /> {t("inbox.requests.actions.decline")}
                       </Button>
                       <Button size="sm" loading={busy} disabled={pending} onClick={() => void accept(request)}>
-                        <Check size={14} aria-hidden /> Accept
+                        <Check size={14} aria-hidden /> {t("inbox.requests.actions.accept")}
                       </Button>
                     </div>
                   )}
@@ -157,7 +187,7 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
         )}
       </Panel>
 
-      <Panel title="How it works" description="Care only starts when both of you have said yes.">
+      <Panel title={t("inbox.requests.howItWorks.title")} description={t("inbox.requests.howItWorks.description")}>
         <ol className="grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (
             <li key={step.title} className="flex gap-3">
@@ -165,8 +195,8 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
                 <step.icon size={16} aria-hidden />
               </span>
               <div>
-                <p className="text-[13px] font-semibold text-slate-900">{index + 1}. {step.title}</p>
-                <p className="mt-0.5 text-xs text-slate-500">{step.text}</p>
+                <p className="text-[13px] font-semibold text-slate-900">{index + 1}. {t(step.title)}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{t(step.text)}</p>
               </div>
             </li>
           ))}
@@ -176,17 +206,17 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
       <Dialog open={!!declining} onOpenChange={(open) => !open && !busyId && setDeclining(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Decline {declining?.patient.patientCode}?</DialogTitle>
-            <DialogDescription>The SynQ team sees your reason and will route the patient to another clinician. The patient is not told.</DialogDescription>
+            <DialogTitle>{t("inbox.requests.decline.title", { code: declining?.patient.patientCode ?? "" })}</DialogTitle>
+            <DialogDescription>{t("inbox.requests.decline.description")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
-            <label htmlFor="decline-reason" className="text-[13px] font-medium text-slate-800">Reason</label>
-            <Textarea id="decline-reason" rows={3} autoFocus value={reason} maxLength={REASON_MAX} onChange={(event) => setReason(event.target.value)} placeholder="e.g. My caseload is full until November." />
-            <p className="text-right text-xs text-slate-500">{reason.length}/{REASON_MAX}</p>
+            <label htmlFor="decline-reason" className="text-[13px] font-medium text-slate-800">{t("inbox.requests.decline.reason")}</label>
+            <Textarea id="decline-reason" rows={3} autoFocus value={reason} maxLength={REASON_MAX} onChange={(event) => setReason(event.target.value)} placeholder={t("inbox.requests.decline.placeholder")} />
+            <p className="text-end text-xs text-slate-500">{reason.length}/{REASON_MAX}</p>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setDeclining(null)} disabled={!!busyId}>Cancel</Button>
-            <Button loading={!!busyId} disabled={!reason.trim()} onClick={() => void decline()}>Decline request</Button>
+            <Button variant="ghost" onClick={() => setDeclining(null)} disabled={!!busyId}>{t("inbox.requests.decline.cancel")}</Button>
+            <Button loading={!!busyId} disabled={!reason.trim()} onClick={() => void decline()}>{t("inbox.requests.decline.submit")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { clinicianPasswordSchema, evaluateClinicianPassword } from "@/features/auth/password";
+import { makeClinicianPasswordSchema, evaluateClinicianPassword } from "@/features/auth/password";
+import { MESSAGES } from "@/i18n/messages";
+import type { T } from "@/i18n/server";
+import { translate } from "@/i18n/translate";
+
+const t: T = (key, vars) => translate(MESSAGES.en, "en", key, vars);
+const clinicianPasswordSchema = makeClinicianPasswordSchema(t);
 
 const passed = (value: string) => evaluateClinicianPassword(value).filter((rule) => rule.passed).map((rule) => rule.id);
 

@@ -13,8 +13,7 @@ import type {
 const availability = "/v1/psychologist/availability";
 
 /**
- * Absences and cover. Coverage is used by the coverage screen. The availability functions have no screen yet: they
- * mirror the backend contract so a calendar can be built on them. Errors to handle there: 409 `AVAILABILITY_OVERLAP`,
+ * Absences and cover, used by the My availability and Coverage screens. Errors to handle there: 409 `AVAILABILITY_OVERLAP`,
  * `TIMEZONE_MISMATCH`, `AFFECTS_SESSIONS` (retry only after the clinician confirms with `acknowledgeAffectedSessions`),
  * and 400 `INVALID_RANGE` / `INVALID_TIMEZONE`.
  */

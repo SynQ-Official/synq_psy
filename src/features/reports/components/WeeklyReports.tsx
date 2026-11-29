@@ -26,20 +26,31 @@ import { TRAFFIC_META } from "@/features/risks/lib/risk";
 import { cn } from "@/lib/utils";
 import { errorMessage, unwrapped } from "@/lib/api/action-result";
 import { ResponsiveChart } from "@/components/ui/responsive-chart";
+import { useI18n } from "@/i18n/I18nProvider";
+import { DATE_LOCALES } from "@/i18n/format";
+import type { TKey } from "@/i18n/messages";
+import type { Vars } from "@/i18n/translate";
 
+type Translate = (key: TKey, vars?: Vars) => string;
 type ReportAlert = { id?: string; title?: string; triggeredAt?: string; status?: string; resolution?: string };
 type Filter = "pending" | "reviewed" | "all";
 
-const noteSchema = z.object({ content: z.string().trim().min(3, "Add a little more context before saving.") });
-type NoteValues = z.infer<typeof noteSchema>;
+const TRAFFIC_LABEL_KEYS = {
+  RED: "common.traffic.RED",
+  AMBER: "common.traffic.AMBER",
+  GREEN: "common.traffic.GREEN",
+} as const satisfies Record<WeeklyReport["trafficLight"], TKey>;
+
+const buildNoteSchema = (t: Translate) => z.object({ content: z.string().trim().min(3, t("documentation.reports.note.tooShort")) });
+type NoteValues = z.infer<ReturnType<typeof buildNoteSchema>>;
 
 const isReviewed = (report: WeeklyReport) => report.status === "RELEASED" || Boolean(report.acknowledgedAt);
 const humanize = (key: string) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
 
-function formatValue(value: unknown) {
+function formatValue(value: unknown, t: Translate) {
   if (value === null || value === undefined) return "—";
   if (typeof value === "number") return Number.isInteger(value) ? String(value) : value.toFixed(1);
-  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "boolean") return value ? t("documentation.reports.values.yes") : t("documentation.reports.values.no");
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -50,6 +61,9 @@ function reportAlerts(report: WeeklyReport) {
 }
 
 export function WeeklyReports({ initialReports, initialReportId }: { initialReports: WeeklyReport[]; initialReportId?: string }) {
+  const { t, locale } = useI18n();
+  const dateFns = { locale: DATE_LOCALES[locale] };
+  const noteSchema = useMemo(() => buildNoteSchema(t), [t]);
   const [reports, setReports] = useState(initialReports);
   const linked = initialReportId ? initialReports.find((report) => report.id === initialReportId) : undefined;
   const [filter, setFilter] = useState<Filter>(linked ? (isReviewed(linked) ? "reviewed" : "pending") : "pending");
@@ -68,11 +82,11 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
       watch: count("AMBER"),
       reviewed,
       pending: reports.length - reviewed,
-      mix: (["RED", "AMBER", "GREEN"] as const).map((light) => ({ label: TRAFFIC_META[light].label, value: count(light), color: TRAFFIC_META[light].color })),
+      mix: (["RED", "AMBER", "GREEN"] as const).map((light) => ({ label: t(TRAFFIC_LABEL_KEYS[light]), value: count(light), color: TRAFFIC_META[light].color })),
       byWeek: Object.values(
         reports.reduce<Record<string, { week: string; start: string; RED: number; AMBER: number; GREEN: number }>>((acc, report) => {
           const key = report.weekStart.slice(0, 10);
-          acc[key] ??= { week: format(new Date(report.weekStart), "MMM d"), start: key, RED: 0, AMBER: 0, GREEN: 0 };
+          acc[key] ??= { week: format(new Date(report.weekStart), t("documentation.dates.monthDay"), { locale: DATE_LOCALES[locale] }), start: key, RED: 0, AMBER: 0, GREEN: 0 };
           acc[key][report.trafficLight] += 1;
           return acc;
         }, {}),
@@ -80,7 +94,7 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
         .sort((a, b) => a.start.localeCompare(b.start))
         .slice(-10),
     };
-  }, [reports]);
+  }, [reports, t, locale]);
 
   const queue = useMemo(
     () =>
@@ -101,9 +115,9 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
     setBusy(reportId);
     try {
       replace(await unwrapped(acknowledgeWeeklyReportAction)(reportId));
-      toast.success("Report acknowledged · patient version released");
+      toast.success(t("documentation.reports.toast.acknowledged"));
     } catch (error) {
-      toast.error(errorMessage(error, "Unable to acknowledge the report"));
+      toast.error(errorMessage(error, t("documentation.reports.toast.acknowledgeFailed")));
     } finally {
       setBusy(null);
     }
@@ -112,10 +126,10 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
   const exportReport = async (reportId: string) => {
     try {
       await unwrapped(exportWeeklyReportAction)(reportId);
-      toast.success("Export logged. Opening print dialog.");
+      toast.success(t("documentation.reports.toast.exported"));
       window.print();
     } catch (error) {
-      toast.error(errorMessage(error, "Export failed"));
+      toast.error(errorMessage(error, t("documentation.reports.toast.exportFailed")));
     }
   };
 
@@ -135,46 +149,46 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
         replace({ ...noteReport, notes: [{ id: created.id, title: created.title, content: values.content, createdAt: created.createdAt }, ...(noteReport.notes ?? [])] });
       }
       setNoteReport(null);
-      toast.success(noteKind === "patient" ? "Note saved · shown to the patient with the released report" : "Private note saved");
+      toast.success(noteKind === "patient" ? t("documentation.reports.toast.patientNoteSaved") : t("documentation.reports.toast.privateNoteSaved"));
     } catch (error) {
-      toast.error(errorMessage(error, "Unable to save the note"));
+      toast.error(errorMessage(error, t("documentation.reports.toast.noteFailed")));
     }
   });
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader eyebrow="Clinical insight" title="Weekly reports" description="Review priority weeks first, then release the patient version with a single acknowledgement." />
+      <DashboardPageHeader eyebrow={t("documentation.reports.eyebrow")} title={t("documentation.reports.title")} description={t("documentation.reports.description")} />
 
       <KpiGrid>
-        <KpiCell label="Awaiting review" value={summary.pending} tone={summary.pending > 0 ? "warning" : undefined} hint={`of ${summary.total} reports loaded`} icon={<FileText size={15} aria-hidden />} />
-        <KpiCell label="Priority weeks" value={summary.priority} tone={summary.priority > 0 ? "danger" : undefined} hint="Red traffic light" />
-        <KpiCell label="Watch" value={summary.watch} hint="Amber traffic light" />
-        <KpiCell label="Released" value={summary.reviewed} hint="Acknowledged and sent to patients" icon={<Check size={15} aria-hidden />} />
+        <KpiCell label={t("documentation.reports.kpi.awaitingReview")} value={summary.pending} tone={summary.pending > 0 ? "warning" : undefined} hint={t("documentation.reports.kpi.ofLoaded", { count: summary.total })} icon={<FileText size={15} aria-hidden />} />
+        <KpiCell label={t("documentation.reports.kpi.priorityWeeks")} value={summary.priority} tone={summary.priority > 0 ? "danger" : undefined} hint={t("documentation.reports.kpi.redLight")} />
+        <KpiCell label={t("documentation.reports.kpi.watch")} value={summary.watch} hint={t("documentation.reports.kpi.amberLight")} />
+        <KpiCell label={t("documentation.reports.kpi.released")} value={summary.reviewed} hint={t("documentation.reports.kpi.releasedHint")} icon={<Check size={15} aria-hidden />} />
       </KpiGrid>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <section aria-labelledby="reports-heading" className="min-w-0 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h2 id="reports-heading" className="text-[15px] font-semibold text-slate-900">
-              Review queue <span className="tabular ml-1 font-normal text-slate-500">{queue.length}</span>
+              {t("documentation.reports.queueHeading")} <span className="tabular ms-1 font-normal text-slate-500">{queue.length}</span>
             </h2>
             <Segmented
-              label="Filter reports"
+              label={t("documentation.reports.filter.label")}
               value={filter}
               onChange={setFilter}
               options={[
-                { value: "pending", label: "Needs review", count: summary.pending },
-                { value: "reviewed", label: "Released", count: summary.reviewed },
-                { value: "all", label: "All", count: summary.total },
+                { value: "pending", label: t("documentation.reports.filter.pending"), count: summary.pending },
+                { value: "reviewed", label: t("documentation.reports.filter.released"), count: summary.reviewed },
+                { value: "all", label: t("documentation.reports.filter.all"), count: summary.total },
               ]}
             />
           </div>
 
           {queue.length === 0 ? (
             <ChartEmpty
-              title={filter === "pending" ? "All caught up" : "No reports here"}
-              hint={filter === "pending" ? "Every weekly report has been reviewed." : "Weekly reports appear after each monitoring week closes."}
-              action={filter !== "all" ? <Button size="sm" variant="secondary" onClick={() => setFilter("all")}>Show all reports</Button> : undefined}
+              title={filter === "pending" ? t("documentation.reports.empty.caughtUpTitle") : t("documentation.reports.empty.noneTitle")}
+              hint={filter === "pending" ? t("documentation.reports.empty.caughtUpHint") : t("documentation.reports.empty.noneHint")}
+              action={filter !== "all" ? <Button size="sm" variant="secondary" onClick={() => setFilter("all")}>{t("documentation.reports.empty.showAll")}</Button> : undefined}
             />
           ) : (
             <ul className="space-y-2.5">
@@ -189,27 +203,27 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                       onClick={() => setExpanded(open ? null : report.id)}
                       aria-expanded={open}
                       aria-controls={`report-${report.id}`}
-                      className="flex w-full cursor-pointer items-center gap-3 p-4 text-left transition-colors hover:bg-slate-50/60 sm:gap-4"
+                      className="flex w-full cursor-pointer items-center gap-3 p-4 text-start transition-colors hover:bg-slate-50/60 sm:gap-4"
                     >
                       <span aria-hidden className="h-10 w-1 shrink-0 rounded-full" style={{ background: TRAFFIC_META[report.trafficLight].color }} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-slate-900">{report.user?.nickname ?? "Patient"}</span>
+                          <span className="text-sm font-semibold text-slate-900">{report.user?.nickname ?? t("documentation.reports.card.patient")}</span>
                           {report.previousTrafficLight && report.previousTrafficLight !== report.trafficLight ? (
                             <span className="flex items-center gap-1">
                               <TrafficLightBadge light={report.previousTrafficLight} className="opacity-60" />
-                              <ArrowRight size={12} aria-label="changed to" className="text-slate-400" />
+                              <ArrowRight size={12} aria-label={t("documentation.reports.card.changedTo")} className="text-slate-400" />
                               <TrafficLightBadge light={report.trafficLight} />
                             </span>
                           ) : (
                             <TrafficLightBadge light={report.trafficLight} />
                           )}
-                          {reviewed ? <Badge variant="success">{report.acknowledgedBy ? `Validated by ${report.acknowledgedBy.firstName} ${report.acknowledgedBy.lastName}` : "Released"}</Badge> : report.reminderSentAt ? <Badge variant="warning">72h reminder sent</Badge> : null}
+                          {reviewed ? <Badge variant="success">{report.acknowledgedBy ? t("documentation.reports.card.validatedBy", { first: report.acknowledgedBy.firstName, last: report.acknowledgedBy.lastName }) : t("documentation.reports.card.released")}</Badge> : report.reminderSentAt ? <Badge variant="warning">{t("documentation.reports.card.reminder")}</Badge> : null}
                         </div>
-                        <p className="mt-0.5 truncate text-[13px] text-slate-600">{report.headline || "Weekly summary"}</p>
+                        <p className="mt-0.5 truncate text-[13px] text-slate-600">{report.headline || t("documentation.reports.card.headlineFallback")}</p>
                       </div>
                       <span className="tabular hidden shrink-0 text-xs text-slate-500 sm:block">
-                        {format(new Date(report.weekStart), "MMM d")} – {format(new Date(report.weekEnd), "MMM d")}
+                        {format(new Date(report.weekStart), t("documentation.dates.monthDay"), dateFns)} – {format(new Date(report.weekEnd), t("documentation.dates.monthDay"), dateFns)}
                       </span>
                       <ChevronDown size={16} aria-hidden className={cn("shrink-0 text-slate-400 transition-transform", open && "rotate-180")} />
                     </button>
@@ -227,33 +241,33 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                           <div className="grid gap-6 border-t border-slate-100 p-5 lg:grid-cols-2">
                             <div className="space-y-5">
                               <div>
-                                <h3 className="eyebrow">Signals</h3>
+                                <h3 className="eyebrow">{t("documentation.reports.detail.signals")}</h3>
                                 {Object.keys(report.metrics ?? {}).length === 0 ? (
-                                  <p className="mt-2 text-sm text-slate-500">No metrics this week.</p>
+                                  <p className="mt-2 text-sm text-slate-500">{t("documentation.reports.detail.noMetrics")}</p>
                                 ) : (
                                   <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100">
                                     {Object.entries(report.metrics).map(([key, value]) => (
                                       <div key={key} className="bg-white p-3">
                                         <dt className="truncate text-[11px] capitalize text-slate-500">{humanize(key)}</dt>
-                                        <dd className="tabular mt-0.5 text-sm font-semibold text-slate-900">{formatValue(value)}</dd>
+                                        <dd className="tabular mt-0.5 text-sm font-semibold text-slate-900">{formatValue(value, t)}</dd>
                                       </div>
                                     ))}
                                   </dl>
                                 )}
                               </div>
                               <div>
-                                <h3 className="eyebrow">Alerts this week</h3>
+                                <h3 className="eyebrow">{t("documentation.reports.detail.alerts")}</h3>
                                 {alerts.length === 0 ? (
-                                  <p className="mt-2 text-sm text-slate-500">No alerts recorded.</p>
+                                  <p className="mt-2 text-sm text-slate-500">{t("documentation.reports.detail.noAlerts")}</p>
                                 ) : (
                                   <ul className="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200/80">
                                     {alerts.map((alert, index) => (
                                       <li key={alert.id ?? index} className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
                                         <span className="min-w-0">
-                                          <span className="block truncate font-medium text-slate-900">{alert.title ?? "Clinical alert"}</span>
-                                          <span className="text-slate-500">{alert.status ?? "Open"}{alert.resolution ? ` · ${humanize(alert.resolution)}` : ""}</span>
+                                          <span className="block truncate font-medium text-slate-900">{alert.title ?? t("documentation.reports.detail.clinicalAlert")}</span>
+                                          <span className="text-slate-500">{alert.status ?? t("documentation.reports.detail.open")}{alert.resolution ? ` · ${humanize(alert.resolution)}` : ""}</span>
                                         </span>
-                                        <span className="tabular shrink-0 text-slate-500">{alert.triggeredAt ? format(new Date(alert.triggeredAt), "MMM d") : "—"}</span>
+                                        <span className="tabular shrink-0 text-slate-500">{alert.triggeredAt ? format(new Date(alert.triggeredAt), t("documentation.dates.monthDay"), dateFns) : "—"}</span>
                                       </li>
                                     ))}
                                   </ul>
@@ -262,9 +276,9 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                             </div>
                             <div className="space-y-5">
                               <div>
-                                <h3 className="eyebrow">Discussion points</h3>
+                                <h3 className="eyebrow">{t("documentation.reports.detail.discussion")}</h3>
                                 {report.discussionPoints.length === 0 ? (
-                                  <p className="mt-2 text-sm text-slate-500">No discussion points.</p>
+                                  <p className="mt-2 text-sm text-slate-500">{t("documentation.reports.detail.noDiscussion")}</p>
                                 ) : (
                                   <ol className="mt-2 space-y-2">
                                     {report.discussionPoints.map((point, index) => (
@@ -278,20 +292,20 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                               </div>
                               {report.patientNote && (
                                 <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-3">
-                                  <p className="text-xs font-semibold text-teal-900">Patient&apos;s note</p>
+                                  <p className="text-xs font-semibold text-teal-900">{t("documentation.reports.detail.patientNote")}</p>
                                   <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{report.patientNote}</p>
                                 </div>
                               )}
                               {report.clinicianNote && (
                                 <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-                                  <p className="text-xs font-semibold text-slate-900">Note for the patient</p>
+                                  <p className="text-xs font-semibold text-slate-900">{t("documentation.reports.detail.forPatient")}</p>
                                   <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{report.clinicianNote}</p>
-                                  <p className="mt-1 text-[11px] text-slate-500">{reviewed ? "Visible to the patient." : "Becomes visible to the patient when you release the report."}</p>
+                                  <p className="mt-1 text-[11px] text-slate-500">{reviewed ? t("documentation.reports.detail.visible") : t("documentation.reports.detail.becomesVisible")}</p>
                                 </div>
                               )}
                               {(report.notes ?? []).map((note) => (
                                 <div key={note.id} className="rounded-xl border border-slate-200/80 bg-white p-3">
-                                  <p className="text-xs font-semibold text-slate-900">Your private note · {format(new Date(note.createdAt), "MMM d")}</p>
+                                  <p className="text-xs font-semibold text-slate-900">{t("documentation.reports.detail.privateNote", { date: format(new Date(note.createdAt), t("documentation.dates.monthDay"), dateFns) })}</p>
                                   <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{note.content}</p>
                                 </div>
                               ))}
@@ -299,17 +313,17 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                           </div>
                           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-5 py-3">
                             <Button size="sm" variant="ghost" onClick={() => openNote(report, "private")}>
-                              <MessageSquareText size={14} aria-hidden /> Private note
+                              <MessageSquareText size={14} aria-hidden /> {t("documentation.reports.actions.privateNote")}
                             </Button>
                             <Button size="sm" variant="ghost" onClick={() => openNote(report, "patient")}>
-                              <MessageSquareText size={14} aria-hidden /> {report.clinicianNote ? "Edit note for patient" : "Note for patient"}
+                              <MessageSquareText size={14} aria-hidden /> {report.clinicianNote ? t("documentation.reports.actions.editForPatient") : t("documentation.reports.actions.noteForPatient")}
                             </Button>
                             <Button size="sm" variant="secondary" onClick={() => void exportReport(report.id)}>
-                              <Download size={14} aria-hidden /> Export PDF
+                              <Download size={14} aria-hidden /> {t("documentation.reports.actions.exportPdf")}
                             </Button>
                             {!reviewed && (
                               <Button size="sm" loading={busy === report.id} onClick={() => void acknowledge(report.id)}>
-                                {busy !== report.id && <Check size={14} aria-hidden />} Acknowledge & release
+                                {busy !== report.id && <Check size={14} aria-hidden />} {t("documentation.reports.actions.acknowledge")}
                               </Button>
                             )}
                           </div>
@@ -323,13 +337,13 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
           )}
         </section>
 
-        <aside className="space-y-6" aria-label="Report analytics">
-          <Panel title="Traffic-light mix" description="Attention level across loaded reports">
+        <aside className="space-y-6" aria-label={t("documentation.reports.analytics.label")}>
+          <Panel title={t("documentation.reports.analytics.mix")} description={t("documentation.reports.analytics.mixHint")}>
             <RatioBar segments={summary.mix} />
           </Panel>
-          <Panel title="By week" description="Reports per week, by traffic light">
+          <Panel title={t("documentation.reports.analytics.byWeek")} description={t("documentation.reports.analytics.byWeekHint")}>
             {summary.byWeek.length === 0 ? (
-              <p className="text-sm text-slate-500">No reports yet.</p>
+              <p className="text-sm text-slate-500">{t("documentation.reports.analytics.none")}</p>
             ) : (
               <div className="h-44 w-full min-w-0">
                 <ResponsiveChart width="100%" height="100%" debounce={50}>
@@ -339,7 +353,7 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                     <YAxis tickLine={false} axisLine={false} allowDecimals={false} width={36} />
                     <Tooltip content={<ChartTooltipShell />} cursor={{ fill: "rgba(241,245,249,0.8)" }} />
                     {(["GREEN", "AMBER", "RED"] as const).map((light, index) => (
-                      <Bar key={light} dataKey={light} name={TRAFFIC_META[light].label} stackId="w" fill={TRAFFIC_META[light].color} radius={index === 2 ? [4, 4, 0, 0] : [0, 0, 0, 0]} maxBarSize={22} />
+                      <Bar key={light} dataKey={light} name={t(TRAFFIC_LABEL_KEYS[light])} stackId="w" fill={TRAFFIC_META[light].color} radius={index === 2 ? [4, 4, 0, 0] : [0, 0, 0, 0]} maxBarSize={22} />
                     ))}
                   </BarChart>
                 </ResponsiveChart>
@@ -352,25 +366,25 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
       <Dialog open={noteReport !== null} onOpenChange={(open) => !open && setNoteReport(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{noteKind === "patient" ? "Note for the patient" : "Private clinical note"}</DialogTitle>
+            <DialogTitle>{noteKind === "patient" ? t("documentation.reports.note.patientTitle") : t("documentation.reports.note.privateTitle")}</DialogTitle>
             <DialogDescription>
               {noteKind === "patient"
-                ? "Shown to the patient with their weekly report once it is released."
-                : "Context for your next conversation. Never shown to the patient."}
+                ? t("documentation.reports.note.patientDescription")
+                : t("documentation.reports.note.privateDescription")}
             </DialogDescription>
           </DialogHeader>
           <Form {...noteForm}>
             <form onSubmit={saveNote} className="space-y-4">
               <FormField control={noteForm.control} name="content" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Note</FormLabel>
-                  <FormControl><Textarea {...field} rows={8} placeholder="Add context for the next conversation…" className="rounded-xl" /></FormControl>
+                  <FormLabel>{t("documentation.reports.note.field")}</FormLabel>
+                  <FormControl><Textarea {...field} rows={8} placeholder={t("documentation.reports.note.placeholder")} className="rounded-xl" /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setNoteReport(null)}>Cancel</Button>
-                <Button type="submit" loading={noteForm.formState.isSubmitting}>Save note</Button>
+                <Button type="button" variant="ghost" onClick={() => setNoteReport(null)}>{t("documentation.reports.note.cancel")}</Button>
+                <Button type="submit" loading={noteForm.formState.isSubmitting}>{t("documentation.reports.note.save")}</Button>
               </DialogFooter>
             </form>
           </Form>

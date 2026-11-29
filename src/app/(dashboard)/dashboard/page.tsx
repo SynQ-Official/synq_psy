@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { psychologistApi } from "@/lib/api/psychologist";
+import { homeRoute } from "@/features/auth/lib/home-route";
 
 /**
  * `/dashboard` is the post-login landing route. The former caseload board now lives
@@ -7,7 +8,7 @@ import { psychologistApi } from "@/lib/api/psychologist";
  */
 export default async function DashboardIndexPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [profile, params] = await Promise.all([psychologistApi.getMe(), searchParams]);
-  if (profile.role === "CARE_COORDINATOR") redirect("/dashboard/sessions");
+  if (profile.role === "CARE_COORDINATOR") redirect(homeRoute(profile.role));
 
   // Preserve old caseload deep links (e.g. /dashboard?trafficLight=RED).
   const legacy = new URLSearchParams();
@@ -16,5 +17,5 @@ export default async function DashboardIndexPage({ searchParams }: { searchParam
     if (typeof value === "string" && value) legacy.set(key, value);
   }
   if (legacy.size > 0) redirect(`/dashboard/patients?view=triage&${legacy.toString()}`);
-  redirect("/dashboard/overview");
+  redirect(homeRoute(profile.role));
 }

@@ -25,9 +25,11 @@ describe("invitation filters and failures", () => {
   });
 
   it("explains the common backend refusals", () => {
-    expect(describeInvitationFailure(409, "INVITATION_NOT_REVOCABLE", "x")).toMatch(/pending or expired/);
-    expect(describeInvitationFailure(404, "INVITATION_NOT_FOUND", "x")).toMatch(/no longer exists/);
-    expect(describeInvitationFailure(429, undefined, "x")).toMatch(/Too many/);
-    expect(describeInvitationFailure(500, undefined, "")).toMatch(/could not be completed/);
+    const t = (key: string) => key;
+    expect(describeInvitationFailure(409, "INVITATION_NOT_REVOCABLE", "x", t)).toBe("patients.invitations.failure.notRevocable");
+    expect(describeInvitationFailure(404, "INVITATION_NOT_FOUND", "x", t)).toBe("patients.invitations.failure.notFound");
+    expect(describeInvitationFailure(429, undefined, "x", t)).toBe("patients.invitations.failure.rateLimited");
+    expect(describeInvitationFailure(403, undefined, "", t)).toBe("patients.invitations.failure.forbidden");
+    expect(describeInvitationFailure(500, undefined, "", t)).toBe("patients.invitations.failure.generic");
   });
 });

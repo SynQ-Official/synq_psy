@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import ForgotPasswordScreen from "@/features/auth/components/ForgotPasswordScreen";
+import { getT } from "@/i18n/server";
 
-export const metadata: Metadata = {
-  title: "Forgot password | SynQ",
-  description: "Request a link to reset your SynQ clinician password.",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("auth.meta.forgot.title"),
+    description: t("auth.meta.forgot.description"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default function ForgotPasswordPage() {
   return <ForgotPasswordScreen />;

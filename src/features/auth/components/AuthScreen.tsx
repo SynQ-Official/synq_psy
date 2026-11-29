@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -15,13 +15,18 @@ import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { AuthField, FormAlert } from "@/features/auth/components/AuthField";
 import { PsyTwoFactorSetup } from "@/features/auth/components/PsyTwoFactorSetup";
+import { homeRoute } from "@/features/auth/lib/home-route";
+import { useI18n } from "@/i18n/I18nProvider";
+import type { T } from "@/i18n/server";
 
-const signInSchema = z.object({
-  email: z.string().trim().min(1, "Enter your work email.").email("Enter a valid email address."),
-  password: z.string().min(1, "Enter your password."),
-});
+function makeSignInSchema(t: T) {
+  return z.object({
+    email: z.string().trim().min(1, t("auth.email.required")).email(t("auth.email.invalid")),
+    password: z.string().min(1, t("auth.signin.passwordRequired")),
+  });
+}
 
-type SignInValues = z.infer<typeof signInSchema>;
+type SignInValues = z.infer<ReturnType<typeof makeSignInSchema>>;
 
 type Step = "credentials" | "verify" | "setup";
 
@@ -35,6 +40,8 @@ function formatRecoveryCode(value: string): string {
 export default function AuthScreen({ notice }: { notice?: string }) {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
+  const { t } = useI18n();
+  const signInSchema = useMemo(() => makeSignInSchema(t), [t]);
   const [serverError, setServerError] = useState<string | null>(notice ?? null);
   const [step, setStep] = useState<Step>("credentials");
   const [tempToken, setTempToken] = useState<string | null>(null);
@@ -56,10 +63,8 @@ export default function AuthScreen({ notice }: { notice?: string }) {
     defaultValues: { email: "", password: "" },
   });
 
-  const finish = () => {
-    router.replace("/dashboard");
-    router.refresh();
-  };
+  // Go straight to the role's home: bouncing through /dashboard plus a concurrent refresh() could leave a blank /dashboard.
+  const finish = (role?: string) => router.replace(homeRoute(role));
 
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setServerError(null);
@@ -79,10 +84,10 @@ export default function AuthScreen({ notice }: { notice?: string }) {
       return;
     }
     if (!result.success) {
-      setServerError(result.error || "Unable to sign in. Please try again.");
+      setServerError(result.error || t("auth.actions.unableToSignIn"));
       return;
     }
-    finish();
+    finish(result.user.role);
   });
 
   const verify = async (token: string) => {
@@ -99,7 +104,7 @@ export default function AuthScreen({ notice }: { notice?: string }) {
         setVerifyCode("");
         return;
       }
-      finish();
+      finish(result.user.role);
     } finally {
       setVerifying(false);
     }
@@ -126,13 +131,13 @@ export default function AuthScreen({ notice }: { notice?: string }) {
       {step === "credentials" && (
         <>
           <header className="space-y-1.5">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">Sign in</h1>
-            <p className="text-sm text-slate-600">Use your clinician account.</p>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">{t("auth.signin.title")}</h1>
+            <p className="text-sm text-slate-600">{t("auth.signin.subtitle")}</p>
           </header>
 
           <form onSubmit={onSubmit} noValidate className="space-y-4">
             <AuthField
-              label="Email"
+              label={t("auth.email.label")}
               type="email"
               autoComplete="email"
               inputMode="email"
@@ -146,10 +151,10 @@ export default function AuthScreen({ notice }: { notice?: string }) {
             />
 
             <AuthField
-              label="Password"
+              label={t("auth.signin.passwordLabel")}
               revealable
               autoComplete="current-password"
-              placeholder="Enter your password"
+              placeholder={t("auth.signin.passwordPlaceholder")}
               icon={<Lock size={16} />}
               disabled={isSubmitting}
               error={errors.password?.message}
@@ -159,21 +164,21 @@ export default function AuthScreen({ notice }: { notice?: string }) {
             <FormAlert message={serverError} />
 
             <Button type="submit" size="lg" loading={isSubmitting} className="group h-11 w-full text-[15px]">
-              {isSubmitting ? "Signing in…" : "Continue"}
-              {!isSubmitting && <ArrowRight size={16} aria-hidden className="transition-transform group-hover:translate-x-0.5" />}
+              {isSubmitting ? t("auth.signin.signingIn") : t("auth.signin.continue")}
+              {!isSubmitting && <ArrowRight size={16} aria-hidden className="transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />}
             </Button>
           </form>
 
           <p className="text-center text-xs text-slate-500">
             <Link href="/forgot-password" className="font-medium text-teal-700 underline-offset-4 hover:text-teal-800 hover:underline">
-              Forgot your password?
+              {t("auth.signin.forgot")}
             </Link>
           </p>
 
           <div className="border-t border-slate-100 pt-6 text-center text-sm text-slate-600">
-            New to SynQ?{" "}
+            {t("auth.signin.newToSynq")}{" "}
             <Link href="/signup" className="font-semibold text-teal-700 underline-offset-4 hover:text-teal-800 hover:underline">
-              Request clinician access
+              {t("auth.signin.requestAccess")}
             </Link>
           </div>
         </>
@@ -185,18 +190,16 @@ export default function AuthScreen({ notice }: { notice?: string }) {
             <span className="grid size-11 place-items-center rounded-xl bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-600/15">
               <Smartphone size={20} aria-hidden />
             </span>
-            <h1 className="pt-1 text-2xl font-semibold tracking-tight text-slate-900">Two-factor verification</h1>
+            <h1 className="pt-1 text-2xl font-semibold tracking-tight text-slate-900">{t("auth.twoFactor.verifyTitle")}</h1>
             <p className="text-sm text-slate-600">
-              {useRecoveryCode
-                ? "Enter one of the recovery codes saved at setup. Each code works once."
-                : "Enter the 6-digit code from your authenticator app."}
+              {useRecoveryCode ? t("auth.twoFactor.recoveryHint") : t("auth.twoFactor.codeHint")}
             </p>
           </header>
 
           {useRecoveryCode ? (
             <div className="space-y-1.5">
               <label htmlFor="recovery-code" className="text-[13px] font-medium text-slate-900">
-                Recovery code
+                {t("auth.twoFactor.recoveryLabel")}
               </label>
               <Input
                 id="recovery-code"
@@ -219,7 +222,7 @@ export default function AuthScreen({ notice }: { notice?: string }) {
                 onComplete={verify}
                 disabled={verifying}
                 autoFocus
-                aria-label="6-digit verification code"
+                aria-label={t("auth.twoFactor.codeLabel")}
               >
                 <InputOTPGroup>
                   {[0, 1, 2].map((i) => (
@@ -248,7 +251,7 @@ export default function AuthScreen({ notice }: { notice?: string }) {
               onClick={() => verify(useRecoveryCode ? recoveryInput : verifyCode)}
               className="h-11 w-full"
             >
-              Verify and continue
+              {t("auth.twoFactor.verify")}
             </Button>
             <button
               type="button"
@@ -259,10 +262,10 @@ export default function AuthScreen({ notice }: { notice?: string }) {
               disabled={verifying}
               className="w-full cursor-pointer py-1 text-center text-[13px] font-medium text-teal-700 transition-colors hover:text-teal-800 hover:underline disabled:opacity-50"
             >
-              {useRecoveryCode ? "Use the authenticator code instead" : "Lost your authenticator? Use a recovery code"}
+              {useRecoveryCode ? t("auth.twoFactor.useAuthenticator") : t("auth.twoFactor.useRecovery")}
             </button>
             <Button variant="secondary" onClick={backToCredentials} disabled={verifying} className="w-full">
-              <ArrowLeft size={16} aria-hidden /> Use a different account
+              <ArrowLeft size={16} aria-hidden /> {t("auth.twoFactor.differentAccount")}
             </Button>
           </div>
         </>
@@ -271,10 +274,8 @@ export default function AuthScreen({ notice }: { notice?: string }) {
       {step === "setup" && setupToken && (
         <>
           <header className="space-y-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Set up two-factor authentication</h1>
-            <p className="text-sm text-slate-600">
-              Two-factor authentication protects patient data. Enrol an authenticator app to continue.
-            </p>
+            <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{t("auth.twoFactor.setupTitle")}</h1>
+            <p className="text-sm text-slate-600">{t("auth.twoFactor.setupIntro")}</p>
           </header>
           <PsyTwoFactorSetup bearer={setupToken} onComplete={finish} onCancel={backToCredentials} />
         </>

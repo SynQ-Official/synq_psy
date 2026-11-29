@@ -1,8 +1,10 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { getT } from "@/i18n/server";
 
-export default function DashboardLoading() {
+export default async function DashboardLoading() {
+  const t = await getT();
   return (
-    <div className="space-y-6" aria-busy="true" aria-label="Loading">
+    <div className="space-y-6" aria-busy="true" aria-label={t("shell.dashboardLoading")}>
       <div className="flex items-end justify-between gap-4 border-b border-slate-100 pb-5">
         <div className="space-y-2">
           <Skeleton className="h-3 w-20" />

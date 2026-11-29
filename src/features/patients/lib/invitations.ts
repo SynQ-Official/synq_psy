@@ -1,3 +1,4 @@
+import type { TKey } from "@/i18n/messages";
 import type { PatientInvitationFilter, PatientInvitationStatus } from "@/lib/api/psychologist-types";
 
 export const INVITATION_FILTERS: { value: PatientInvitationFilter; label: string }[] = [
@@ -22,12 +23,13 @@ export const INVITATION_STATUS_META: Record<PatientInvitationStatus, { label: st
 };
 
 /** Turns a failed invitation action into the message a clinician reads. */
-export function describeInvitationFailure(status: number, code: string | undefined, message: string): string {
-  if (status === 404 || code === "INVITATION_NOT_FOUND") return "This invitation no longer exists. Refresh the list.";
-  if (code === "INVITATION_NOT_RESENDABLE") return "Only pending or expired invitations can be re-sent.";
-  if (code === "INVITATION_NOT_REVOCABLE") return "Only pending or expired invitations can be revoked.";
-  if (code === "ACCOUNT_EXISTS") return "This patient already has an account, so the invitation can't be re-sent.";
-  if (status === 403) return message || "Your clinical role does not allow this action.";
-  if (status === 429) return "Too many attempts. Wait a while before trying again.";
-  return message || "The action could not be completed. Please try again.";
+/** Backend refusals as translated toasts; a 403's own server message wins when present. */
+export function describeInvitationFailure(status: number, code: string | undefined, message: string, t: (key: TKey) => string): string {
+  if (status === 404 || code === "INVITATION_NOT_FOUND") return t("patients.invitations.failure.notFound");
+  if (code === "INVITATION_NOT_RESENDABLE") return t("patients.invitations.failure.notResendable");
+  if (code === "INVITATION_NOT_REVOCABLE") return t("patients.invitations.failure.notRevocable");
+  if (code === "ACCOUNT_EXISTS") return t("patients.invitations.failure.accountExists");
+  if (status === 403) return message || t("patients.invitations.failure.forbidden");
+  if (status === 429) return t("patients.invitations.failure.rateLimited");
+  return message || t("patients.invitations.failure.generic");
 }

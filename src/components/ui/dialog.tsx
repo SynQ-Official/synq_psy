@@ -20,13 +20,13 @@ export const DialogContent = forwardRef<React.ElementRef<typeof DialogPrimitive.
     <DialogOverlay />
     <DialogPrimitive.Content ref={ref} className={cn("fixed left-1/2 top-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-y-auto rounded-2xl border border-[#e2e8f0] bg-white p-6 text-[#0f172a] shadow-[0_24px_64px_rgba(15,23,42,0.16)] data-[state=open]:animate-[dialog-in_180ms_ease-out]", className)} {...props}>
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 cursor-pointer rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><X size={17} /><span className="sr-only">Close</span></DialogPrimitive.Close>
+      <DialogPrimitive.Close className="absolute end-4 top-4 cursor-pointer rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"><X size={17} /><span className="sr-only">Close</span></DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
 ));
 DialogContent.displayName = "DialogContent";
 
-export const DialogHeader = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={cn("mb-5 space-y-1.5 pr-8", className)}>{children}</div>;
+export const DialogHeader = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={cn("mb-5 space-y-1.5 pe-8", className)}>{children}</div>;
 
 export const DialogFooter = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <div className={cn("mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}>{children}</div>;
 

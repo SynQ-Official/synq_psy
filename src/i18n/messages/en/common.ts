@@ -1,0 +1,17 @@
+export const common = {
+  language: "Language",
+  changeLanguage: "Change language",
+  devDirection: "Layout direction (dev)",
+  forceRtl: "Force right-to-left",
+  forceLtr: "Force left-to-right",
+  resetDir: "Use the language's direction",
+  loading: "Loading…",
+  retry: "Try again",
+  close: "Close",
+  back: "Back",
+  delta: { new: "New", newWith: "New · {caption}" },
+  chart: { emptyTitle: "No chart data yet", emptyHint: "New activity will appear here as it is recorded." },
+  risk: { CRITICAL: "Critical", HIGH: "High", MODERATE: "Moderate", LOW: "Low", srSuffix: "vigilance level" },
+  traffic: { RED: "Priority", AMBER: "Watch", GREEN: "Stable" },
+  roles: { PSYCHIATRIST: "Psychiatrist", PSYCHOLOGIST: "Psychologist", THERAPIST: "Therapist", NURSE: "Nurse", CARE_COORDINATOR: "Care coordinator" },
+} as const;

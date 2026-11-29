@@ -2,6 +2,7 @@
 
 import { toResult } from "@/lib/api/action-result";
 import { familyApi, type ApproveFamilyInput, type FamilyPermissions, type FamilyTrack } from "@/lib/api/services/family";
+import { monitoringApi } from "@/lib/api/services/monitoring";
 
 // Every decision returns its result (never throws) so the backend's reason (stale version, missing consent, age rule) reaches the clinician.
 export const approveFamily = async (id: string, input: ApproveFamilyInput) => toResult(() => familyApi.approveFamilyRequest(id, input));
@@ -14,3 +15,6 @@ export const updateFamilyPermissions = async (id: string, version: number, permi
 export const enableChildSignIn = async (id: string, email: string) => toResult(() => familyApi.enableChildSignIn(id, email));
 export const setChildTrack = async (childId: string, track: FamilyTrack, reason: string) => toResult(() => familyApi.setChildTrack(childId, track, reason));
 export const loadFamilyObservations = async (id: string) => toResult(() => familyApi.familyObservations(id));
+// Strain alerts are stored against the child; acknowledge and resolve reuse the dashboard alert actions.
+export const loadChildStrainAlerts = async (childId: string) =>
+  toResult(async () => (await monitoringApi.listAlerts({ patientId: childId, limit: 100 })).data.filter((alert) => alert.type === "CAREGIVER_STRAIN"));

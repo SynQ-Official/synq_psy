@@ -25,6 +25,8 @@ export interface FamilyRequest {
   activatedAt: string | null;
   suspendedAt: string | null;
   revokedAt: string | null;
+  caregiverStrainShared: boolean;
+  caregiverStrain: { band: string; reasons: string[]; date: string; ruleVersion: string } | null;
 }
 
 export interface FamilyObservations {

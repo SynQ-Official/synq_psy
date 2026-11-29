@@ -1,20 +1,23 @@
 import { z } from "zod";
 import { ApiError } from "@/lib/api/errors";
+import type { T } from "@/i18n/server";
 
 export const LICENSE_NUMBER_MIN = 3;
 export const LICENSE_NUMBER_MAX = 64;
 export const LICENSE_NOTE_MAX = 1000;
 
-export const licenseResubmitSchema = z.object({
-  licenseNumber: z
-    .string()
-    .trim()
-    .min(LICENSE_NUMBER_MIN, `Enter at least ${LICENSE_NUMBER_MIN} characters.`)
-    .max(LICENSE_NUMBER_MAX, `Use at most ${LICENSE_NUMBER_MAX} characters.`),
-  note: z.string().trim().max(LICENSE_NOTE_MAX, `Use at most ${LICENSE_NOTE_MAX} characters.`),
-});
+export function makeLicenseResubmitSchema(t: T) {
+  return z.object({
+    licenseNumber: z
+      .string()
+      .trim()
+      .min(LICENSE_NUMBER_MIN, t("auth.license.numberMin", { min: LICENSE_NUMBER_MIN }))
+      .max(LICENSE_NUMBER_MAX, t("auth.license.tooLong", { max: LICENSE_NUMBER_MAX })),
+    note: z.string().trim().max(LICENSE_NOTE_MAX, t("auth.license.tooLong", { max: LICENSE_NOTE_MAX })),
+  });
+}
 
-export type LicenseResubmitValues = z.infer<typeof licenseResubmitSchema>;
+export type LicenseResubmitValues = z.infer<ReturnType<typeof makeLicenseResubmitSchema>>;
 
 /** The `license_token` of a 403 LICENSE_REJECTED sign-in, or `null` for any other error. */
 export function licenseRejectionToken(error: unknown): string | null {
@@ -34,10 +37,10 @@ export type ResubmitFailure =
   | { kind: "error"; message: string };
 
 /** Maps a failed resubmission (status + backend code) to what the form should do. */
-export function describeResubmitFailure(status: number, code: string | undefined, message: string): ResubmitFailure {
+export function describeResubmitFailure(status: number, code: string | undefined, message: string, t: T): ResubmitFailure {
   if (status === 401) return { kind: "expired" };
   if (code === "LICENSE_NOT_RESUBMITTABLE") return { kind: "not-resubmittable" };
-  if (code === "LICENSE_NUMBER_TAKEN") return { kind: "field", message: "This licence number is already registered to another account." };
-  if (status === 429) return { kind: "rate-limited", message: "Too many attempts. Wait 15 minutes before submitting again." };
-  return { kind: "error", message: message || "We couldn't submit your licence. Please try again." };
+  if (code === "LICENSE_NUMBER_TAKEN") return { kind: "field", message: t("auth.license.numberTaken") };
+  if (status === 429) return { kind: "rate-limited", message: t("auth.license.rateLimited") };
+  return { kind: "error", message: message || t("auth.license.submitFailed") };
 }

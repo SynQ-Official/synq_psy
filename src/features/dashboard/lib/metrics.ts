@@ -1,4 +1,3 @@
-import { format } from "date-fns";
 
 const DAY = 86_400_000;
 
@@ -10,8 +9,14 @@ function startOfDayMs(ms: number) {
 
 type DateLike = string | null | undefined;
 
+/** Short axis label in the reader's language: "Nov 21" (en-US), "21 nov." (fr-FR). */
+const dayLabeler = (bcp47: string) => {
+  const fmt = new Intl.DateTimeFormat(bcp47, { month: "short", day: "numeric" });
+  return (ms: number) => fmt.format(ms);
+};
+
 /** Counts per calendar day over the last `days` days (inclusive of today). */
-export function bucketByDay<T>(items: T[], getDate: (item: T) => DateLike, days: number, now: number) {
+export function bucketByDay<T>(items: T[], getDate: (item: T) => DateLike, days: number, now: number, bcp47 = "en-US") {
   const end = startOfDayMs(now) + DAY;
   const start = end - days * DAY;
   const counts = new Array<number>(days).fill(0);
@@ -21,7 +26,8 @@ export function bucketByDay<T>(items: T[], getDate: (item: T) => DateLike, days:
     const t = new Date(raw).getTime();
     if (t >= start && t < end) counts[Math.floor((t - start) / DAY)] += 1;
   }
-  return counts.map((value, index) => ({ date: format(start + index * DAY, "MMM d"), value }));
+  const label = dayLabeler(bcp47);
+  return counts.map((value, index) => ({ date: label(start + index * DAY), value }));
 }
 
 /** Per-day counts split into named series, e.g. alerts by severity. */
@@ -32,11 +38,13 @@ export function bucketSeriesByDay<T, K extends string>(
   keys: readonly K[],
   days: number,
   now: number,
+  bcp47 = "en-US",
 ) {
   const end = startOfDayMs(now) + DAY;
   const start = end - days * DAY;
+  const label = dayLabeler(bcp47);
   const rows = Array.from({ length: days }, (_, index) => {
-    const row: Record<string, string | number> = { date: format(start + index * DAY, "MMM d") };
+    const row: Record<string, string | number> = { date: label(start + index * DAY) };
     keys.forEach((key) => (row[key] = 0));
     return row;
   });

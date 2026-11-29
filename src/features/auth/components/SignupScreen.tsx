@@ -14,65 +14,62 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AuthField, FormAlert } from "@/features/auth/components/AuthField";
 import { PasswordChecklist } from "@/features/auth/components/PasswordChecklist";
-import { clinicianPasswordSchema, evaluateClinicianPassword } from "@/features/auth/password";
+import { makeClinicianPasswordSchema, evaluateClinicianPassword } from "@/features/auth/password";
+import { useI18n } from "@/i18n/I18nProvider";
+import type { T } from "@/i18n/server";
 import { cn } from "@/lib/utils";
 
-const ROLE_LABELS: Record<ClinicianRole, string> = {
-  PSYCHIATRIST: "Psychiatrist",
-  PSYCHOLOGIST: "Psychologist",
-  THERAPIST: "Therapist",
-  NURSE: "Nurse",
-  CARE_COORDINATOR: "Care coordinator",
-};
+const ROLES: readonly ClinicianRole[] = ["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE", "CARE_COORDINATOR"];
 
-const AUTHORITY_LABELS: Record<PsychologistRegisterDto["authority"], string> = {
-  DOH_ABU_DHABI: "DoH Abu Dhabi",
-  DHA: "DHA (Dubai)",
-  MOHAP: "MOHAP",
-  OTHER: "Other authority",
-};
+const AUTHORITIES: readonly PsychologistRegisterDto["authority"][] = ["DOH_ABU_DHABI", "DHA", "MOHAP", "OTHER"];
 
 const mustAccept = (message: string) => z.boolean().refine((value) => value, { message });
 
-const signupSchema = z
-  .object({
-    firstName: z.string().trim().min(1, "Enter your first name."),
-    lastName: z.string().trim().min(1, "Enter your last name."),
-    email: z.string().trim().min(1, "Enter your work email.").email("Enter a valid email address."),
-    phone: z
-      .string()
-      .trim()
-      .optional()
-      .refine((value) => !value || /^\+?[\d\s()-]{7,20}$/.test(value), "Enter a valid phone number."),
-    password: clinicianPasswordSchema,
-    authority: z.enum(["DOH_ABU_DHABI", "DHA", "MOHAP", "OTHER"]),
-    authorityName: z.string().trim().optional(),
-    licenseNumber: z.string().trim().min(1, "Enter your license number."),
-    clinicalRole: z.enum(["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE", "CARE_COORDINATOR"]),
-    termsAccepted: mustAccept("Accept the clinical terms to continue."),
-    safetyAlertsAccepted: mustAccept("Safety alerts are required for clinical accounts."),
-    monitoringNoticeAccepted: mustAccept("Please acknowledge the monitoring notice."),
-  })
-  .refine((data) => data.authority !== "OTHER" || Boolean(data.authorityName), {
-    path: ["authorityName"],
-    message: "Name the licensing authority.",
-  });
+function makeSignupSchema(t: T) {
+  return z
+    .object({
+      firstName: z.string().trim().min(1, t("auth.signup.firstNameRequired")),
+      lastName: z.string().trim().min(1, t("auth.signup.lastNameRequired")),
+      email: z.string().trim().min(1, t("auth.email.required")).email(t("auth.email.invalid")),
+      phone: z
+        .string()
+        .trim()
+        .optional()
+        .refine((value) => !value || /^\+?[\d\s()-]{7,20}$/.test(value), t("auth.signup.phoneInvalid")),
+      password: makeClinicianPasswordSchema(t),
+      authority: z.enum(["DOH_ABU_DHABI", "DHA", "MOHAP", "OTHER"]),
+      authorityName: z.string().trim().optional(),
+      licenseNumber: z.string().trim().min(1, t("auth.signup.licenseRequired")),
+      clinicalRole: z.enum(["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE", "CARE_COORDINATOR"]),
+      termsAccepted: mustAccept(t("auth.signup.termsRequired")),
+      safetyAlertsAccepted: mustAccept(t("auth.signup.safetyRequired")),
+      monitoringNoticeAccepted: mustAccept(t("auth.signup.monitoringRequired")),
+    })
+    .refine((data) => data.authority !== "OTHER" || Boolean(data.authorityName), {
+      path: ["authorityName"],
+      message: t("auth.signup.authorityNameRequired"),
+    });
+}
 
-type SignupValues = z.infer<typeof signupSchema>;
+type SignupValues = z.infer<ReturnType<typeof makeSignupSchema>>;
 
 const STEPS = [
-  { title: "Your details", fields: ["firstName", "lastName", "email", "phone", "password"] },
-  { title: "License & consent", fields: ["authority", "authorityName", "licenseNumber", "clinicalRole", "termsAccepted", "safetyAlertsAccepted", "monitoringNoticeAccepted"] },
-] as const satisfies ReadonlyArray<{ title: string; fields: ReadonlyArray<keyof SignupValues> }>;
+  { titleKey: "auth.signup.stepDetails", fields: ["firstName", "lastName", "email", "phone", "password"] },
+  { titleKey: "auth.signup.stepLicense", fields: ["authority", "authorityName", "licenseNumber", "clinicalRole", "termsAccepted", "safetyAlertsAccepted", "monitoringNoticeAccepted"] },
+] as const satisfies ReadonlyArray<{ titleKey: string; fields: ReadonlyArray<keyof SignupValues> }>;
+
+const STRENGTH_KEYS = ["none", "weak", "fair", "good", "strong", "strong"] as const;
 
 /** Share of the policy rules met (0 to 5), drawn as a bar; the checklist stays the authoritative guide. */
 function passwordStrength(value: string) {
   const score = evaluateClinicianPassword(value).filter((rule) => rule.passed).length;
-  return { score, label: ["Not met", "Weak", "Fair", "Good", "Strong", "Strong"][score] };
+  return { score, labelKey: `auth.signup.strength.${STRENGTH_KEYS[score]}` as const };
 }
 
 export function SignupScreen() {
   const reduceMotion = useReducedMotion();
+  const { t, dir } = useI18n();
+  const signupSchema = useMemo(() => makeSignupSchema(t), [t]);
   const [step, setStep] = useState(0);
   const [serverError, setServerError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -124,9 +121,10 @@ export function SignupScreen() {
     setSuccess(result.data.message);
   });
 
+  const forward = dir === "rtl" ? -1 : 1; // steps advance in the reading direction
   const slide = reduceMotion
     ? {}
-    : { initial: { opacity: 0, x: 12 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -12 }, transition: { duration: 0.2 } };
+    : { initial: { opacity: 0, x: 12 * forward }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -12 * forward }, transition: { duration: 0.2 } };
 
   if (success) {
     return (
@@ -134,17 +132,15 @@ export function SignupScreen() {
         <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200">
           <BadgeCheck size={26} aria-hidden />
         </span>
-        <h1 className="mt-6 text-[1.75rem] font-semibold tracking-tight text-slate-900">Request received</h1>
+        <h1 className="mt-6 text-[1.75rem] font-semibold tracking-tight text-slate-900">{t("auth.signup.successTitle")}</h1>
         <p className="mt-2 text-sm text-slate-600">{success}</p>
-        <div className="mt-6 rounded-xl border border-slate-200/80 bg-slate-50 p-4 text-left">
-          <p className="text-sm font-semibold text-slate-900">What happens next</p>
-          <p className="mt-1 text-sm text-slate-600">
-            Your clinic verifies your license with the selected authority. You can sign in as soon as your account is approved.
-          </p>
+        <div className="mt-6 rounded-xl border border-slate-200/80 bg-slate-50 p-4 text-start">
+          <p className="text-sm font-semibold text-slate-900">{t("auth.signup.whatNext")}</p>
+          <p className="mt-1 text-sm text-slate-600">{t("auth.signup.whatNextBody")}</p>
         </div>
         <Button asChild size="lg" className="mt-6 w-full">
           <Link href="/signin">
-            Back to sign in <ArrowRight size={16} aria-hidden />
+            {t("auth.signup.backToSignIn")} <ArrowRight size={16} aria-hidden />
           </Link>
         </Button>
       </motion.div>
@@ -154,17 +150,17 @@ export function SignupScreen() {
   return (
     <div className="w-full max-w-[480px]">
       <header>
-        <h1 className="text-[1.75rem] font-semibold tracking-tight text-slate-900">Request clinician access</h1>
-        <p className="mt-1.5 text-sm text-slate-600">Your account stays pending until your license is verified.</p>
+        <h1 className="text-[1.75rem] font-semibold tracking-tight text-slate-900">{t("auth.signup.title")}</h1>
+        <p className="mt-1.5 text-sm text-slate-600">{t("auth.signup.subtitle")}</p>
       </header>
 
-      <ol className="mt-6 grid grid-cols-2 gap-2" aria-label="Sign-up progress">
+      <ol className="mt-6 grid grid-cols-2 gap-2" aria-label={t("auth.signup.progress")}>
         {STEPS.map((item, index) => (
-          <li key={item.title} aria-current={index === step ? "step" : undefined}>
+          <li key={item.titleKey} aria-current={index === step ? "step" : undefined}>
             <span className={cn("block h-1 rounded-full transition-colors", index <= step ? "bg-slate-900" : "bg-slate-200")} />
             <span className={cn("mt-2 flex items-center gap-1.5 text-xs font-medium", index <= step ? "text-slate-900" : "text-slate-500")}>
               {index < step && <Check size={12} aria-hidden />}
-              {index + 1}. {item.title}
+              {index + 1}. {t(item.titleKey)}
             </span>
           </li>
         ))}
@@ -174,15 +170,15 @@ export function SignupScreen() {
         <AnimatePresence mode="wait" initial={false}>
           {step === 0 ? (
             <motion.fieldset key="details" {...slide} className="space-y-4">
-              <legend className="sr-only">Your details</legend>
+              <legend className="sr-only">{t("auth.signup.stepDetails")}</legend>
               <div className="grid gap-4 sm:grid-cols-2">
-                <AuthField label="First name" autoComplete="given-name" error={errors.firstName?.message} {...register("firstName")} />
-                <AuthField label="Last name" autoComplete="family-name" error={errors.lastName?.message} {...register("lastName")} />
+                <AuthField label={t("auth.signup.firstName")} autoComplete="given-name" error={errors.firstName?.message} {...register("firstName")} />
+                <AuthField label={t("auth.signup.lastName")} autoComplete="family-name" error={errors.lastName?.message} {...register("lastName")} />
               </div>
-              <AuthField label="Work email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" placeholder="you@clinic.com" error={errors.email?.message} {...register("email")} />
-              <AuthField label="Phone" optional type="tel" autoComplete="tel" inputMode="tel" placeholder="+971 50 000 0000" error={errors.phone?.message} {...register("phone")} />
+              <AuthField label={t("auth.signup.workEmail")} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" placeholder="you@clinic.com" error={errors.email?.message} {...register("email")} />
+              <AuthField label={t("auth.signup.phone")} optional type="tel" autoComplete="tel" inputMode="tel" placeholder="+971 50 000 0000" error={errors.phone?.message} {...register("phone")} />
               <AuthField
-                label="Password"
+                label={t("auth.signup.password")}
                 revealable
                 autoComplete="new-password"
                 error={errors.password?.message}
@@ -202,20 +198,20 @@ export function SignupScreen() {
                       />
                     ))}
                   </span>
-                  <span className="w-16 text-right text-xs text-slate-500">{password ? strength.label : ""}</span>
+                  <span className="w-16 text-end text-xs text-slate-500">{password ? t(strength.labelKey) : ""}</span>
                 </span>
                 <PasswordChecklist id="password-rules" value={password ?? ""} />
               </div>
               <Button type="button" size="lg" className="mt-2 w-full" onClick={next}>
-                Continue <ArrowRight size={16} aria-hidden />
+                {t("auth.signup.next")} <ArrowRight size={16} aria-hidden />
               </Button>
             </motion.fieldset>
           ) : (
             <motion.fieldset key="license" {...slide} className="space-y-4">
-              <legend className="sr-only">License and consent</legend>
+              <legend className="sr-only">{t("auth.signup.stepLicense")}</legend>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-[13px] font-medium text-slate-900" id="authority-label">Licensing authority</label>
+                  <label className="text-[13px] font-medium text-slate-900" id="authority-label">{t("auth.signup.authority")}</label>
                   <Controller
                     control={control}
                     name="authority"
@@ -225,21 +221,21 @@ export function SignupScreen() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {Object.entries(AUTHORITY_LABELS).map(([value, label]) => (
-                            <SelectItem key={value} value={value}>{label}</SelectItem>
+                          {AUTHORITIES.map((value) => (
+                            <SelectItem key={value} value={value}>{t(`auth.signup.authorities.${value}`)}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     )}
                   />
                 </div>
-                <AuthField label="License number" autoComplete="off" error={errors.licenseNumber?.message} {...register("licenseNumber")} />
+                <AuthField label={t("auth.signup.licenseNumber")} autoComplete="off" error={errors.licenseNumber?.message} {...register("licenseNumber")} />
               </div>
               {authority === "OTHER" && (
-                <AuthField label="Authority name" error={errors.authorityName?.message} {...register("authorityName")} />
+                <AuthField label={t("auth.signup.authorityName")} error={errors.authorityName?.message} {...register("authorityName")} />
               )}
               <div className="space-y-1.5">
-                <label className="text-[13px] font-medium text-slate-900" id="role-label">Clinical role</label>
+                <label className="text-[13px] font-medium text-slate-900" id="role-label">{t("auth.signup.clinicalRole")}</label>
                 <Controller
                   control={control}
                   name="clinicalRole"
@@ -249,8 +245,8 @@ export function SignupScreen() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        {Object.entries(ROLE_LABELS).map(([value, label]) => (
-                          <SelectItem key={value} value={value}>{label}</SelectItem>
+                        {ROLES.map((value) => (
+                          <SelectItem key={value} value={value}>{t(`common.roles.${value}`)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -259,14 +255,8 @@ export function SignupScreen() {
               </div>
 
               <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
-                <p className="text-[13px] font-semibold text-slate-900">Clinical terms</p>
-                {(
-                  [
-                    ["termsAccepted", "I accept the clinical terms, expected response times and coverage obligations."],
-                    ["safetyAlertsAccepted", "I agree to receive critical safety alerts as defined during onboarding."],
-                    ["monitoringNoticeAccepted", "I understand messaging is not monitored 24/7 and patients must use the clinic emergency number."],
-                  ] as const
-                ).map(([name, label]) => (
+                <p className="text-[13px] font-semibold text-slate-900">{t("auth.signup.termsTitle")}</p>
+                {(["termsAccepted", "safetyAlertsAccepted", "monitoringNoticeAccepted"] as const).map((name) => (
                   <Controller
                     key={name}
                     control={control}
@@ -281,9 +271,9 @@ export function SignupScreen() {
                             aria-invalid={Boolean(fieldState.error)}
                             className="mt-0.5"
                           />
-                          <span>{label}</span>
+                          <span>{t(`auth.signup.terms.${name}`)}</span>
                         </label>
-                        {fieldState.error && <p role="alert" className="ml-7 mt-1 text-xs font-medium text-red-700">{fieldState.error.message}</p>}
+                        {fieldState.error && <p role="alert" className="ms-7 mt-1 text-xs font-medium text-red-700">{fieldState.error.message}</p>}
                       </div>
                     )}
                   />
@@ -294,10 +284,10 @@ export function SignupScreen() {
 
               <div className="flex gap-3 pt-1">
                 <Button type="button" variant="secondary" size="lg" onClick={() => setStep(0)} disabled={isSubmitting}>
-                  <ArrowLeft size={16} aria-hidden /> Back
+                  <ArrowLeft size={16} aria-hidden /> {t("auth.signup.back")}
                 </Button>
                 <Button type="submit" size="lg" loading={isSubmitting} className="flex-1">
-                  {isSubmitting ? "Submitting…" : "Create account"}
+                  {isSubmitting ? t("auth.signup.submitting") : t("auth.signup.create")}
                 </Button>
               </div>
             </motion.fieldset>
@@ -306,9 +296,9 @@ export function SignupScreen() {
       </form>
 
       <div className="mt-8 border-t border-slate-100 pt-6 text-center text-sm text-slate-600">
-        Already approved?{" "}
+        {t("auth.signup.alreadyApproved")}{" "}
         <Link href="/signin" className="font-semibold text-teal-700 underline-offset-4 hover:text-teal-800 hover:underline">
-          Sign in
+          {t("auth.signup.signIn")}
         </Link>
       </div>
     </div>

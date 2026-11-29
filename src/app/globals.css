@@ -206,7 +206,7 @@ span, label, small { color: inherit; }
 /* ═════ SIDEBAR ═════ */
 .sidebar {
   background: var(--surface);
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
 }
 .sidebar-link {
   position: relative;
@@ -312,4 +312,10 @@ img, svg, canvas { max-width: 100%; }
 @keyframes logo-shadow {
   0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 0.6; }
   50% { transform: translateX(-50%) scaleX(0.8); opacity: 0.35; }
+}
+
+/* ═════ RTL ═════ */
+/* Directional icons point the reading way. Tailwind v4 moves/rotates with the `translate`/`rotate` properties, so this transform composes with them. */
+[dir="rtl"] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-chevrons-right, .lucide-chevrons-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-arrow-up-right, .lucide-arrow-up-left, .lucide-panel-left-close, .lucide-panel-left-open, .lucide-corner-down-left, .lucide-log-out) {
+  transform: scaleX(-1);
 }

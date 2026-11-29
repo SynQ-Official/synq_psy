@@ -2,6 +2,7 @@
 
 import { clearAuthCookies, clearLicenseReviewCookie, setLicenseReviewCookie } from "@/lib/api/api-client";
 import { licenseRejectionToken } from "@/features/auth/lib/license-review";
+import { getT } from "@/i18n/server";
 import { psychologistApi, type PsychologistAuthUser, type PsychologistRegisterDto, type PsychologistRegistrationResponse, type TwoFactorEnrollment } from "@/lib/api/psychologist";
 
 const CLINICIAN_ROLES = ["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE", "CARE_COORDINATOR"];
@@ -15,8 +16,9 @@ export type LoginResult =
   | { requiresLicenseReview: true };
 
 export async function loginPsychologist(email: string, password: string): Promise<LoginResult> {
+  const t = await getT();
   if (!email || !password) {
-    return { success: false, error: "Enter your email address and password." };
+    return { success: false, error: t("auth.actions.missingCredentials") };
   }
 
   try {
@@ -29,7 +31,7 @@ export async function loginPsychologist(email: string, password: string): Promis
     }
     if (!CLINICIAN_ROLES.includes(response.user.role)) {
       await clearAuthCookies();
-      return { success: false, error: "This account is not authorized to access the clinician portal." };
+      return { success: false, error: t("auth.actions.notClinician") };
     }
     // A normal session supersedes any licence-review token left from an earlier rejected sign-in.
     await clearLicenseReviewCookie();
@@ -42,7 +44,7 @@ export async function loginPsychologist(email: string, password: string): Promis
     }
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Sign-in failed. Please try again.",
+      error: error instanceof Error ? error.message : t("auth.actions.signInFailed"),
     };
   }
 }
@@ -51,18 +53,19 @@ export async function verifyPsychologist2fa(
   tempToken: string,
   token: string,
 ): Promise<{ success: true; user: PsychologistAuthUser } | { success: false; error: string }> {
+  const t = await getT();
   try {
     const response = await psychologistApi.login2fa({ temp_token: tempToken, token: token.trim().toUpperCase() });
     if (!CLINICIAN_ROLES.includes(response.user.role)) {
       await clearAuthCookies();
-      return { success: false, error: "This account is not authorized to access the clinician portal." };
+      return { success: false, error: t("auth.actions.notClinician") };
     }
     await clearLicenseReviewCookie();
     return { success: true, user: response.user };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Verification failed. Please try again.",
+      error: error instanceof Error ? error.message : t("auth.actions.verifyFailed"),
     };
   }
 }
@@ -70,13 +73,14 @@ export async function verifyPsychologist2fa(
 export async function enablePsychologist2fa(
   setupToken?: string,
 ): Promise<{ success: true; enrollment: TwoFactorEnrollment } | { success: false; error: string }> {
+  const t = await getT();
   try {
     const enrollment = await psychologistApi.enable2fa(setupToken);
     return { success: true, enrollment };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Could not start two-factor enrolment.",
+      error: error instanceof Error ? error.message : t("auth.actions.enrolFailed"),
     };
   }
 }
@@ -85,25 +89,27 @@ export async function confirmPsychologist2fa(
   token: string,
   setupToken?: string,
 ): Promise<{ success: true; user: PsychologistAuthUser; backupCodes: string[] } | { success: false; error: string }> {
+  const t = await getT();
   try {
     const response = await psychologistApi.confirm2fa(token.trim(), setupToken);
     return { success: true, user: response.user, backupCodes: response.backup_codes ?? [] };
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Verification failed. Please try again.",
+      error: error instanceof Error ? error.message : t("auth.actions.verifyFailed"),
     };
   }
 }
 
 export async function registerPsychologist(dto: PsychologistRegisterDto): Promise<{ success: true; data: PsychologistRegistrationResponse } | { success: false; error: string }> {
+  const t = await getT();
   if (!dto.email || !dto.password || !dto.firstName || !dto.lastName || !dto.licenseNumber || !dto.termsAccepted || !dto.safetyAlertsAccepted || !dto.monitoringNoticeAccepted) {
-    return { success: false, error: "Complete the required fields and accept the terms." };
+    return { success: false, error: t("auth.actions.missingFields") };
   }
   try {
     return { success: true, data: await psychologistApi.register(dto) };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : "Could not create this account." };
+    return { success: false, error: error instanceof Error ? error.message : t("auth.actions.registerFailed") };
   }
 }
 

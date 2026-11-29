@@ -1,3 +1,4 @@
+import { analyticsApi } from '@/lib/api/services/analytics';
 import { authApi } from '@/lib/api/services/auth';
 import { availabilityApi } from '@/lib/api/services/availability';
 import { clinicalApi } from '@/lib/api/services/clinical';
@@ -14,6 +15,7 @@ import { sessionsApi } from '@/lib/api/services/sessions';
  * Server-only: every call reads the session cookies.
  */
 export * from '@/lib/api/psychologist-types';
+export * from '@/lib/api/analytics-types';
 
 export const psychologistApi = {
     ...authApi,
@@ -25,4 +27,5 @@ export const psychologistApi = {
     ...sessionsApi,
     ...availabilityApi,
     ...invitationsApi,
+    ...analyticsApi,
 };

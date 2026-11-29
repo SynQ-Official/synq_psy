@@ -19,6 +19,7 @@ import {
 } from "recharts";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartEmpty, ChartTooltipShell } from "@/features/dashboard/components/overview/cards";
+import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
 import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
@@ -87,7 +88,7 @@ export function DashboardStatCard({
 }) {
   return (
     <div className="dashboard-card relative flex min-h-[116px] flex-col justify-between overflow-hidden p-4">
-      <span aria-hidden className={cn("absolute inset-y-4 left-0 w-0.5 rounded-r-full", TONES[tone].bar)} />
+      <span aria-hidden className={cn("absolute inset-y-4 start-0 w-0.5 rounded-e-full", TONES[tone].bar)} />
       <div className="flex items-start justify-between gap-3">
         <p className="text-[13px] font-medium text-slate-600">{label}</p>
         {icon ? (
@@ -168,18 +169,24 @@ function SeriesLegend({ series }: { series: ChartSeries[] }) {
   );
 }
 
+/** Empty chart state; callers may override the copy, otherwise the generic translated text is used. */
+function DefaultChartEmpty({ title, hint }: { title?: string; hint?: string }) {
+  const { t } = useI18n();
+  return <ChartEmpty title={title ?? t("common.chart.emptyTitle")} hint={hint ?? t("common.chart.emptyHint")} />;
+}
+
 export function AnalyticsBarChart({
   data,
   xKey,
   series,
   height = 220,
-  emptyTitle = "No chart data yet",
-  emptyHint = "New activity will appear here as it is recorded.",
+  emptyTitle,
+  emptyHint,
   yWidth = 32,
   unit,
   stacked = false,
 }: BaseChartProps & { yWidth?: number; stacked?: boolean }) {
-  if (data.length === 0) return <ChartEmpty title={emptyTitle} hint={emptyHint} />;
+  if (data.length === 0) return <DefaultChartEmpty title={emptyTitle} hint={emptyHint} />;
 
   return (
     <>
@@ -217,12 +224,12 @@ export function AnalyticsLineChart({
   xKey,
   series,
   height = 220,
-  emptyTitle = "No chart data yet",
-  emptyHint = "New activity will appear here as it is recorded.",
+  emptyTitle,
+  emptyHint,
   yDomain,
   unit,
 }: BaseChartProps & { yDomain?: [number, number] }) {
-  if (data.length === 0) return <ChartEmpty title={emptyTitle} hint={emptyHint} />;
+  if (data.length === 0) return <DefaultChartEmpty title={emptyTitle} hint={emptyHint} />;
 
   return (
     <>
@@ -257,13 +264,13 @@ export function AnalyticsAreaChart({
   xKey,
   series,
   height = 220,
-  emptyTitle = "No chart data yet",
-  emptyHint = "New activity will appear here as it is recorded.",
+  emptyTitle,
+  emptyHint,
   yDomain,
   unit,
 }: BaseChartProps & { yDomain?: [number, number] }) {
   const gradientId = useId().replace(/:/g, "");
-  if (data.length === 0) return <ChartEmpty title={emptyTitle} hint={emptyHint} />;
+  if (data.length === 0) return <DefaultChartEmpty title={emptyTitle} hint={emptyHint} />;
 
   return (
     <>
@@ -318,7 +325,7 @@ export function AnalyticsDonutChart({
   showLegend?: boolean;
 }) {
   const visible = data.filter((item) => Number(item.value) > 0);
-  if (visible.length === 0) return <ChartEmpty title="No chart data yet" hint="New activity will appear here as it is recorded." />;
+  if (visible.length === 0) return <DefaultChartEmpty />;
   const fillFor = (item: ChartData, index: number) => (typeof item.color === "string" ? item.color : colors[index % colors.length]);
 
   return (

@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, MailCheck, Mail } from "lucide-react";
 import { z } from "zod";
 import { requestPasswordReset } from "@/features/auth/actions/password-reset";
-import { FORGOT_PASSWORD_NOTICE, forgotSchema } from "@/features/auth/password";
+import { makeForgotSchema } from "@/features/auth/password";
 import { AuthField, FormAlert } from "@/features/auth/components/AuthField";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/i18n/I18nProvider";
 
-type Values = z.infer<typeof forgotSchema>;
+type Values = z.infer<ReturnType<typeof makeForgotSchema>>;
 
 /** The resend button waits this long so a legitimate retry is possible without inviting hammering. */
 const RESEND_AFTER_SECONDS = 60;
@@ -20,6 +21,8 @@ export default function ForgotPasswordScreen() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
+  const { t } = useI18n();
+  const forgotSchema = useMemo(() => makeForgotSchema(t), [t]);
   const {
     register,
     handleSubmit,
@@ -53,34 +56,34 @@ export default function ForgotPasswordScreen() {
             <span className="grid size-11 place-items-center rounded-xl bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-600/15">
               <MailCheck size={20} aria-hidden />
             </span>
-            <h1 className="pt-1 text-2xl font-semibold tracking-tight text-slate-900">Check your email</h1>
+            <h1 className="pt-1 text-2xl font-semibold tracking-tight text-slate-900">{t("auth.forgot.sentTitle")}</h1>
             <p role="status" className="text-sm text-slate-600">
-              {FORGOT_PASSWORD_NOTICE} The link works once and expires soon.
+              {t("auth.forgot.notice")}
             </p>
           </header>
           <FormAlert message={serverError} />
           <div className="space-y-2">
             <Button variant="secondary" className="w-full" disabled={wait > 0} onClick={() => void send(sentTo)}>
-              {wait > 0 ? `Send again in ${wait}s` : "Send the email again"}
+              {wait > 0 ? t("auth.forgot.resendIn", { seconds: wait }) : t("auth.forgot.resend")}
             </Button>
             <Link
               href="/signin"
               className="flex w-full items-center justify-center gap-1.5 py-1 text-[13px] font-medium text-teal-700 hover:text-teal-800 hover:underline"
             >
-              <ArrowLeft size={14} aria-hidden /> Back to sign in
+              <ArrowLeft size={14} aria-hidden /> {t("auth.backToSignIn")}
             </Link>
           </div>
         </>
       ) : (
         <>
           <header className="space-y-1.5">
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">Forgot your password?</h1>
-            <p className="text-sm text-slate-600">Enter your work email and we will send you a link to choose a new one.</p>
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">{t("auth.forgot.title")}</h1>
+            <p className="text-sm text-slate-600">{t("auth.forgot.subtitle")}</p>
           </header>
 
           <form onSubmit={onSubmit} noValidate className="space-y-4">
             <AuthField
-              label="Email"
+              label={t("auth.email.label")}
               type="email"
               autoComplete="email"
               inputMode="email"
@@ -94,8 +97,8 @@ export default function ForgotPasswordScreen() {
             />
             <FormAlert message={serverError} />
             <Button type="submit" size="lg" loading={isSubmitting} className="group h-11 w-full text-[15px]">
-              {isSubmitting ? "Sending…" : "Send reset link"}
-              {!isSubmitting && <ArrowRight size={16} aria-hidden className="transition-transform group-hover:translate-x-0.5" />}
+              {isSubmitting ? t("auth.forgot.sending") : t("auth.forgot.sendLink")}
+              {!isSubmitting && <ArrowRight size={16} aria-hidden className="transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />}
             </Button>
           </form>
 
@@ -103,7 +106,7 @@ export default function ForgotPasswordScreen() {
             href="/signin"
             className="flex items-center justify-center gap-1.5 text-[13px] font-medium text-teal-700 hover:text-teal-800 hover:underline"
           >
-            <ArrowLeft size={14} aria-hidden /> Back to sign in
+            <ArrowLeft size={14} aria-hidden /> {t("auth.backToSignIn")}
           </Link>
         </>
       )}

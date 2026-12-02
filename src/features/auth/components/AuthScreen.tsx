@@ -126,7 +126,7 @@ export default function AuthScreen({ notice }: { notice?: string }) {
       initial={reduceMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
-      className="w-full max-w-[380px] space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
+      className="synq-ribbon-top w-full max-w-[380px] space-y-6 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-md sm:p-8"
     >
       {step === "credentials" && (
         <>

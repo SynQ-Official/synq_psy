@@ -50,6 +50,17 @@ export function CaseloadSection({ caseload, generatedAt }: { caseload: Caseload;
   const sleepValues = trends.days.flatMap((day) => (day.sleepHours === null ? [] : [day.sleepHours]));
   const sleepAverage = sleepValues.length > 0 ? sleepValues.reduce((sum, value) => sum + value, 0) / sleepValues.length : null;
 
+  const number = new Intl.NumberFormat(bcp47, { maximumFractionDigits: 1 });
+  const trendSeries = (["mood", "energy", "focus"] as const).map((key, index) => {
+    const values = trends.contributors > 0 ? trends.days.flatMap((day) => day[key] ?? []) : [];
+    return {
+      key,
+      name: t(`overview.caseload.trends.series.${key}`),
+      color: `var(--chart-${index + 1})`,
+      average: values.length > 0 ? values.reduce((sum, value) => sum + value, 0) / values.length : null,
+    };
+  });
+
   const silentDays = t("overview.caseload.silentPanel.description", { days: silent.thresholdDays });
 
   return (
@@ -106,8 +117,46 @@ export function CaseloadSection({ caseload, generatedAt }: { caseload: Caseload;
         />
       </KpiGrid>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div className="min-w-0 space-y-6">
+      <Panel title={t("overview.caseload.trends.title")} description={t("overview.caseload.trends.description", { days: trends.windowDays })}>
+        <dl className="mb-5 grid gap-3 sm:grid-cols-3">
+          {trendSeries.map((item) => (
+            <div key={item.key} className="rounded-xl p-4" style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${item.color} 14%, white), white 75%)` }}>
+              <dt className="flex items-center gap-2 text-[13px] font-medium text-slate-600">
+                <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: item.color }} />
+                {item.name}
+              </dt>
+              <dd>
+                <span className="tabular mt-1 block text-2xl font-semibold tracking-tight text-slate-900">
+                  {item.average === null ? "—" : number.format(item.average)}
+                  {item.average !== null && <span className="ms-1 text-sm font-medium text-slate-500">/ 10</span>}
+                </span>
+                <span aria-hidden className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <span className="block h-full rounded-full" style={{ width: `${(item.average ?? 0) * 10}%`, background: item.color }} />
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {/* Time runs left to right in every language: the chart stays LTR even under RTL. */}
+        <div dir="ltr">
+          <AnalyticsLineChart
+            data={trends.contributors > 0 ? trendRows : []}
+            xKey="date"
+            yDomain={[0, 10]}
+            height={300}
+            emptyTitle={t("overview.caseload.trends.emptyTitle")}
+            emptyHint={t("overview.caseload.trends.emptyHint")}
+            series={trendSeries}
+          />
+        </div>
+        <div className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
+          <p className="font-medium text-slate-600">{t("overview.caseload.trends.framing")}</p>
+          <p>{t("overview.caseload.trends.basis", { count: trends.contributors })}</p>
+          {sleepAverage !== null && <p>{t("overview.caseload.trends.sleep", { hours: number.format(sleepAverage) })}</p>}
+        </div>
+      </Panel>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
           <Panel title={t("overview.caseload.tracks.title")} description={t("overview.caseload.tracks.description")}>
             {trackTotal === 0 ? (
               <ListEmpty title={t("overview.caseload.tracks.empty")} hint={t("overview.caseload.tracks.emptyHint")} />
@@ -155,35 +204,6 @@ export function CaseloadSection({ caseload, generatedAt }: { caseload: Caseload;
               </>
             )}
           </Panel>
-        </div>
-
-        <Panel title={t("overview.caseload.trends.title")} description={t("overview.caseload.trends.description", { days: trends.windowDays })}>
-          {/* Time runs left to right in every language: the chart stays LTR even under RTL. */}
-          <div dir="ltr">
-            <AnalyticsLineChart
-              data={trends.contributors > 0 ? trendRows : []}
-              xKey="date"
-              yDomain={[0, 10]}
-              height={240}
-              emptyTitle={t("overview.caseload.trends.emptyTitle")}
-              emptyHint={t("overview.caseload.trends.emptyHint")}
-              series={[
-                { key: "mood", name: t("overview.caseload.trends.series.mood") },
-                { key: "energy", name: t("overview.caseload.trends.series.energy") },
-                { key: "focus", name: t("overview.caseload.trends.series.focus") },
-              ]}
-            />
-          </div>
-          <div className="mt-4 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-500">
-            <p className="font-medium text-slate-600">{t("overview.caseload.trends.framing")}</p>
-            <p>{t("overview.caseload.trends.basis", { count: trends.contributors })}</p>
-            {sleepAverage !== null && (
-              <p>
-                {t("overview.caseload.trends.sleep", { hours: new Intl.NumberFormat(bcp47, { maximumFractionDigits: 1 }).format(sleepAverage) })}
-              </p>
-            )}
-          </div>
-        </Panel>
       </div>
     </div>
   );

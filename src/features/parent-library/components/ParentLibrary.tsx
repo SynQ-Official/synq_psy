@@ -20,7 +20,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { TKey } from "@/i18n/messages";
 
 const STATUSES: ParentLibraryStatus[] = ["DRAFT", "APPROVED", "ARCHIVED"];
-const KINDS: ParentLibraryKind[] = ["ACTION", "VIDEO", "ACTIVITY", "ROOM", "DOCUMENT", "LINK"];
+const KINDS: ParentLibraryKind[] = ["ACTION", "VIDEO", "ACTIVITY", "ROOM", "DOCUMENT", "LINK", "SCRIPT"];
 const STATUS_VARIANT: Record<ParentLibraryStatus, BadgeVariant> = { DRAFT: "warning", APPROVED: "success", ARCHIVED: "default" };
 const CONFIRM_KEY: Record<ParentLibraryStatus, { title: TKey; body: TKey; action: TKey }> = {
   APPROVED: { title: "parentLibrary.confirm.approveTitle", body: "parentLibrary.confirm.approveBody", action: "parentLibrary.confirm.approveAction" },

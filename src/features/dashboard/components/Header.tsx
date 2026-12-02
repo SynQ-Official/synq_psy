@@ -68,7 +68,7 @@ export function Header({ profile, notifications, unreadCount, openAlertCount }: 
   const crumbs = breadcrumbs(pathname, t);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:rounded-t-2xl">
+    <header className="synq-ribbon-top sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:rounded-t-2xl">
       <div className="flex h-14 items-center gap-3 px-4 md:px-6">
         <Button variant="ghost" size="icon-sm" onClick={toggle} aria-label={t("shell.header.openNavigation")} className="-ms-1 md:hidden">
           <Menu size={18} aria-hidden />

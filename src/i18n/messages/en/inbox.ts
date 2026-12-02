@@ -59,6 +59,15 @@ export const inbox = {
     },
   },
   family: {
+    report: {
+      heading: "Clinical report and resources", days: "Report, {days} days", resources: "Send resources", source: "recorded by the parent",
+      adherence: "Treatment taken", crisisDays: "Days with a crisis", sos: "SOS openings", sleep: "Average sleep", quality: "Sleep quality",
+      reported: "{days} day(s) answered", chart: "Sleep hours (line) and crisis intensity (bars)", events: "Critical days (intensity 4 or more, or SOS)",
+      noEvents: "No critical day in this period.", intensity: "Intensity", minutes: "{minutes} min", alerted: "clinician alerted",
+      caregiver: "Parent load", notShared: "Not shared by the parent.", noBand: "Shared, nothing recorded in this period.",
+      band: { UNKNOWN: "Not enough check-ins", OK: "Steady", WATCH: "Worth watching", FATIGUED: "Fatigued", EXHAUSTED: "Exhausted" },
+      choose: "Choose an approved resource", send: "Send", sentToast: "Resource sent to the family", noneSent: "Nothing sent yet.", remove: "Remove",
+    },
     title: "Family access",
     description: "Parents ask to follow their child in SynQ Family. Nothing opens until you verify the relationship and decide exactly what the family may use.",
     kpi: {

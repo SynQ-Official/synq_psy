@@ -62,6 +62,15 @@ export const inbox: Shape<typeof en> = {
     },
   },
   family: {
+    report: {
+      heading: "Rapport clinique et ressources", days: "Rapport sur {days} jours", resources: "Envoyer des ressources", source: "saisi par le parent",
+      adherence: "Traitement pris", crisisDays: "Jours avec crise", sos: "Ouvertures du SOS", sleep: "Sommeil moyen", quality: "Qualité du sommeil",
+      reported: "{days} jour(s) renseigné(s)", chart: "Heures de sommeil (courbe) et intensité des crises (barres)", events: "Jours critiques (intensité 4 ou plus, ou SOS)",
+      noEvents: "Aucun jour critique sur la période.", intensity: "Intensité", minutes: "{minutes} min", alerted: "médecin alerté",
+      caregiver: "Charge du parent", notShared: "Non partagée par le parent.", noBand: "Partage actif, rien d’enregistré sur la période.",
+      band: { UNKNOWN: "Pas assez de saisies", OK: "Stable", WATCH: "À surveiller", FATIGUED: "Fatigué", EXHAUSTED: "Épuisé" },
+      choose: "Choisir une ressource approuvée", send: "Envoyer", sentToast: "Ressource envoyée à la famille", noneSent: "Rien d’envoyé pour l’instant.", remove: "Retirer",
+    },
     title: "Accès familial",
     description: "Des parents demandent à suivre leur enfant dans SynQ Family. Rien ne s’ouvre tant que vous n’avez pas vérifié le lien et décidé précisément ce que la famille peut utiliser.",
     kpi: {

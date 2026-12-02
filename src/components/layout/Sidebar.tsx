@@ -93,9 +93,7 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
       "relative flex h-8 items-center gap-2.5 rounded-lg text-[13px] font-medium transition-colors",
       collapsed ? "mx-auto w-9 justify-center" : "px-2.5",
       active
-        ? variant === "rail"
-          ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/80"
-          : "bg-slate-100 text-slate-900"
+        ? cn("synq-nav-active text-[#174766]", variant === "rail" ? "bg-white shadow-sm ring-1 ring-slate-200/80" : "bg-[#edf4f8]")
         : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900",
     );
 
@@ -120,7 +118,7 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
                 priority
               />
             </span>
-            {!collapsed && <span className="shrink-0 text-sm font-semibold text-slate-900">SynQ</span>}
+            {!collapsed && <span className="shrink-0 text-base font-semibold tracking-tight text-[#174766]">Syn<span className="text-[#9a6c14]">Q</span></span>}
           </Link>
           {!collapsed && variant === "rail" && (
             <button
@@ -232,7 +230,7 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
                 collapsed ? "justify-center" : "border border-slate-200/80 bg-white shadow-sm",
               )}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-600 to-teal-800 text-[11px] font-semibold text-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#1f5c85] to-[#3f7d66] text-[11px] font-semibold text-white">
                 {initialsOf(displayName)}
               </span>
               {!collapsed && (

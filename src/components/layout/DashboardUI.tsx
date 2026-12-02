@@ -54,14 +54,14 @@ export function DashboardPageHeader({
       initial={reduce ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
+      className="synq-hero flex flex-col gap-4 px-5 py-5 md:flex-row md:items-end md:justify-between md:px-6"
     >
-      <div className="min-w-0">
+      <div className="relative min-w-0">
         <p className="text-xs font-medium text-teal-700">{eyebrow}</p>
         <h1 className="mt-1 text-[1.625rem] font-semibold leading-tight tracking-tight text-slate-900">{title}</h1>
         <p className="mt-1 max-w-2xl text-sm text-slate-500">{description}</p>
       </div>
-      {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
+      {action ? <div className="relative flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
     </motion.div>
   );
 }

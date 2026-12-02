@@ -2,7 +2,7 @@ import { parentLibraryApi, type ParentLibraryKind, type ParentLibraryList, type 
 import { ParentLibrary } from "@/features/parent-library/components/ParentLibrary";
 
 const STATUSES: ParentLibraryStatus[] = ["DRAFT", "APPROVED", "ARCHIVED"];
-const KINDS: ParentLibraryKind[] = ["ACTION", "VIDEO", "ACTIVITY", "ROOM", "DOCUMENT", "LINK"];
+const KINDS: ParentLibraryKind[] = ["ACTION", "VIDEO", "ACTIVITY", "ROOM", "DOCUMENT", "LINK", "SCRIPT"];
 
 export default async function ParentLibraryPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;

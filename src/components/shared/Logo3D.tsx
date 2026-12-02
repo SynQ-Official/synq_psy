@@ -68,10 +68,10 @@ export function Logo3D({ size = 280, className }: { size?: number; className?: s
       role="img"
       aria-label="SynQ logo"
     >
-      {/* Soft brand glow and contact shadow give the mark depth on the dark panel. */}
-      <div className="pointer-events-none absolute inset-6 rounded-full bg-teal-500/30 blur-3xl" aria-hidden />
+      {/* Soft brand glow and contact shadow give the mark depth on the panel. */}
+      <div className="pointer-events-none absolute inset-6 rounded-full bg-teal-500/20 blur-3xl" aria-hidden />
       <div
-        className="pointer-events-none absolute -bottom-2 left-1/2 h-4 w-3/5 -translate-x-1/2 rounded-full bg-black/40 blur-xl motion-safe:animate-[logo-shadow_6s_ease-in-out_infinite]"
+        className="pointer-events-none absolute -bottom-2 left-1/2 h-4 w-3/5 -translate-x-1/2 rounded-full bg-slate-900/15 blur-xl motion-safe:animate-[logo-shadow_6s_ease-in-out_infinite]"
         aria-hidden
       />
 

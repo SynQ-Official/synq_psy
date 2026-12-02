@@ -28,7 +28,7 @@ import {
   Target,
   type LucideIcon,
 } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger, underlineTabsList, underlineTabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type {
@@ -252,14 +252,16 @@ export function PatientProfile(props: PatientProfileProps) {
         </div>
       )}
 
-      <div className="grid items-start gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-        {/* ---------- Left: clinical summary ---------- */}
-        <aside className="space-y-4 xl:sticky xl:top-[4.5rem]" aria-label={t("patientProfile.layout.summaryAria")}>
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-            <div className="flex items-start gap-3.5">
-              <PatientAvatar name={name} size="md" />
+      <div className="space-y-6">
+        {/* ---------- Clinical summary ---------- */}
+        <aside className="space-y-4" aria-label={t("patientProfile.layout.summaryAria")}>
+          <section className="synq-hero space-y-5">
+            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0">
+            <div className="flex items-center gap-4">
+              <PatientAvatar name={name} size="lg" />
               <div className="min-w-0">
-                <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900">{name}</h1>
+                <h1 className="truncate">{name}</h1>
                 <p className="text-[13px] text-slate-500">{info.patientCode}</p>
               </div>
             </div>
@@ -269,13 +271,8 @@ export function PatientProfile(props: PatientProfileProps) {
               </Badge>
               {status.riskLevel && <RiskBadge level={status.riskLevel} />}
             </div>
-            <dl className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-slate-100 pt-4 text-[13px]">
-              <Fact label={t("patientProfile.summary.ageLabel")} value={age !== null ? t("patientProfile.summary.age", { count: age }) : "—"} />
-              <Fact label={t("patientProfile.summary.language")} value={<span className="inline-flex items-center gap-1"><Globe size={12} aria-hidden className="text-slate-400" />{info.preferredLanguage.toUpperCase()}</span>} />
-              <Fact label={t("patientProfile.summary.inCareSince")} value={format(new Date(careContext.assignedAt), "PP", { locale: dateLocale })} />
-              <Fact label={t("patientProfile.summary.lastSession")} value={careContext.lastSessionAt ? format(new Date(careContext.lastSessionAt), SHORT_DAY[locale], { locale: dateLocale }) : "—"} />
-            </dl>
-            <div className="mt-4 grid grid-cols-2 gap-2">
+            </div>
+            <div className="grid shrink-0 grid-cols-2 gap-2 sm:w-64">
               <Button size="sm" className="col-span-2" onClick={() => router.push(`/dashboard/sessions?patientId=${id}`)}>
                 <CalendarPlus size={14} aria-hidden /> {t("patientProfile.summary.schedule")}
               </Button>
@@ -292,12 +289,20 @@ export function PatientProfile(props: PatientProfileProps) {
                 </Button>
               )}
             </div>
+            </div>
+            <dl className="grid w-full grid-cols-2 gap-3 text-[13px] lg:grid-cols-4">
+              <Fact label={t("patientProfile.summary.ageLabel")} value={age !== null ? t("patientProfile.summary.age", { count: age }) : "—"} />
+              <Fact label={t("patientProfile.summary.language")} value={<span className="inline-flex items-center gap-1"><Globe size={12} aria-hidden className="text-slate-400" />{info.preferredLanguage.toUpperCase()}</span>} />
+              <Fact label={t("patientProfile.summary.inCareSince")} value={format(new Date(careContext.assignedAt), "PP", { locale: dateLocale })} />
+              <Fact label={t("patientProfile.summary.lastSession")} value={careContext.lastSessionAt ? format(new Date(careContext.lastSessionAt), SHORT_DAY[locale], { locale: dateLocale }) : "—"} />
+            </dl>
           </section>
 
-          <section className="rounded-2xl border border-slate-200/80 bg-white shadow-sm" aria-label={t("patientProfile.layout.statusAria")}>
-            <h2 className="px-5 pb-1 pt-4 text-xs font-medium text-slate-500">{t("patientProfile.summary.clinicalStatus")}</h2>
-            <dl className="divide-y divide-slate-100">
+          <section className="space-y-3" aria-label={t("patientProfile.layout.statusAria")}>
+            <h2 className="text-[15px] font-semibold tracking-tight text-slate-900">{t("patientProfile.summary.clinicalStatus")}</h2>
+            <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
               <StatusRow
+                icon={Activity}
                 label={t("patientProfile.summary.drift")}
                 tone={status.latestDrift && isUrgent(status.latestDrift.level) ? "danger" : undefined}
                 value={status.latestDrift ? status.latestDrift.score.toFixed(2) : "—"}
@@ -306,12 +311,14 @@ export function PatientProfile(props: PatientProfileProps) {
                 sparkColor="#f97316"
               />
               <StatusRow
+                icon={AlertTriangle}
                 label={t("patientProfile.alerts.title")}
                 tone={openAlerts.length > 0 ? "danger" : undefined}
                 value={String(openAlerts.length)}
                 detail={status.topAlert ? t("patientProfile.alerts.highest", { level: riskLabel(status.topAlert.severity) }) : t("patientProfile.alerts.nothing")}
               />
               <StatusRow
+                icon={ClipboardCheck}
                 label={t("patientProfile.summary.lastCheckin")}
                 tone={status.daysSinceCheckin !== null && status.daysSinceCheckin > 3 ? "warning" : undefined}
                 value={status.daysSinceCheckin === null ? "—" : status.daysSinceCheckin === 0 ? t("patientProfile.summary.today") : t("patientProfile.summary.daysAgo", { days: status.daysSinceCheckin })}
@@ -321,6 +328,7 @@ export function PatientProfile(props: PatientProfileProps) {
                 spark={status.moodSpark}
               />
               <StatusRow
+                icon={CalendarDays}
                 label={t("patientProfile.summary.nextSession")}
                 tone={careContext.nextSessionAt ? undefined : "warning"}
                 value={careContext.nextSessionAt ? format(new Date(careContext.nextSessionAt), SHORT_DAY[locale], { locale: dateLocale }) : t("patientProfile.summary.none")}
@@ -328,7 +336,7 @@ export function PatientProfile(props: PatientProfileProps) {
               />
             </dl>
             {emergencyNumber && (
-              <a href={`tel:${emergencyNumber}`} className="flex items-center gap-2 rounded-b-2xl border-t border-slate-100 bg-red-50/50 px-5 py-3 text-xs font-medium text-red-800 transition-colors hover:bg-red-50">
+              <a href={`tel:${emergencyNumber}`} className="inline-flex items-center gap-2 rounded-full bg-red-50 px-4 py-2 ring-1 ring-red-200 text-xs font-medium text-red-800 transition-colors hover:bg-red-50">
                 <Phone size={13} aria-hidden /> {t("patientProfile.summary.emergencyLine", { number: emergencyNumber })}
               </a>
             )}
@@ -344,7 +352,7 @@ export function PatientProfile(props: PatientProfileProps) {
                   {t("patientProfile.alerts.triage")} <ChevronRight size={12} aria-hidden />
                 </Link>
               </div>
-              <ul className="space-y-2 px-5 pb-4">
+              <ul className="grid gap-3 px-5 pb-4 md:grid-cols-3">
                 {openAlerts.slice(0, 3).map((alert) => (
                   <li key={alert.id} className="flex items-start gap-2.5">
                     <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: RISK_META[alert.severity].color }} />
@@ -361,12 +369,12 @@ export function PatientProfile(props: PatientProfileProps) {
           )}
         </aside>
 
-        {/* ---------- Right: record ---------- */}
+        {/* ---------- Record ---------- */}
         <div className="min-w-0">
           <Tabs value={tab} onValueChange={changeTab} className="w-full">
             <TabsList
               aria-label={t("patientProfile.layout.recordAria")}
-              className={underlineTabsList}
+              className="synq-panel flex h-auto w-full flex-wrap justify-start gap-1 overflow-visible rounded-2xl p-1.5 shadow-sm"
             >
               {TAB_GROUPS.map((group, index) => {
                 const tabs = group.filter((item) => tabAllowed(item, profileRole));
@@ -378,7 +386,7 @@ export function PatientProfile(props: PatientProfileProps) {
                       <TabsTrigger
                         key={value}
                         value={value}
-                        className={underlineTabsTrigger}
+                        className="gap-1.5 px-3 text-[13px] data-[state=active]:bg-primary data-[state=active]:text-white data-[state=active]:ring-0"
                       >
                         <Icon size={14} aria-hidden /> {t(label)}
                       </TabsTrigger>
@@ -390,11 +398,11 @@ export function PatientProfile(props: PatientProfileProps) {
 
             <TabsContent value="overview" className="mt-5 space-y-6">
               <WellbeingChart checkins={status.checkins} />
-              <div className="grid gap-6 2xl:grid-cols-2">
+              <div className="grid items-start gap-6 lg:grid-cols-2">
                 <DriftChart scores={lifeChart.driftScores} onOpen={() => changeTab("life-chart")} />
                 <ActivePlan goals={goals} exercises={exercises} onOpen={() => changeTab("care-plan")} />
               </div>
-              <div className="grid gap-6 2xl:grid-cols-2">
+              <div className="grid items-start gap-6 lg:grid-cols-2">
                 <Panel title={t("patientProfile.activity.title")} description={t("patientProfile.activity.description")}>
                   {patient.recentActivity.length === 0 ? (
                     <ListEmpty title={t("patientProfile.activity.empty")} hint={t("patientProfile.activity.emptyHint")} />
@@ -463,27 +471,29 @@ export function PatientProfile(props: PatientProfileProps) {
 
 function Fact({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 rounded-2xl bg-white/80 px-4 py-3 ring-1 ring-slate-200/70 backdrop-blur">
       <dt className="text-[11px] text-slate-500">{label}</dt>
-      <dd className="truncate font-medium text-slate-900">{value}</dd>
+      <dd className="mt-0.5 truncate text-[15px] font-semibold text-slate-900">{value}</dd>
     </div>
   );
 }
 
-function StatusRow({ label, value, detail, tone, spark, sparkColor }: { label: string; value: string; detail: string; tone?: "danger" | "warning"; spark?: number[]; sparkColor?: string }) {
+function StatusRow({ icon: Icon, label, value, detail, tone, spark, sparkColor }: { icon: LucideIcon; label: string; value: string; detail: string; tone?: "danger" | "warning"; spark?: number[]; sparkColor?: string }) {
   return (
-    <div className="flex items-center gap-3 px-5 py-3">
-      <div className="min-w-0 flex-1">
-        <dt className="flex items-center gap-1.5 text-xs text-slate-500">
-          {tone && <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", tone === "danger" ? "bg-red-500" : "bg-amber-500")} />}
-          {label}
-        </dt>
-        <dd>
-          <span className={cn("tabular block text-[15px] font-semibold", tone === "danger" ? "text-red-700" : tone === "warning" ? "text-amber-800" : "text-slate-900")}>{value}</span>
-          <span suppressHydrationWarning className="block truncate text-[11px] text-slate-500">{detail}</span>{/* detail may hold a relative time that ticks between SSR and hydration */}
-        </dd>
-      </div>
-      {spark && spark.length > 1 && <Sparkline values={spark} color={sparkColor} className="h-8 w-20 shrink-0" />}
+    <div className="synq-panel flex min-w-0 flex-col rounded-2xl p-4 shadow-sm">
+      <dt className="flex items-center gap-2.5 text-[13px] font-medium text-slate-600">
+        <span aria-hidden className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tone === "danger" ? "bg-red-50 text-red-700" : tone === "warning" ? "bg-amber-50 text-amber-700" : "bg-teal-50 text-teal-700")}>
+          <Icon size={17} />
+        </span>
+        {label}
+      </dt>
+      <dd className="mt-3 flex flex-1 items-end justify-between gap-3">
+        <span className="min-w-0">
+          <span className={cn("tabular block text-2xl font-semibold tracking-tight", tone === "danger" ? "text-red-700" : tone === "warning" ? "text-amber-800" : "text-slate-900")}>{value}</span>
+          <span suppressHydrationWarning className="mt-0.5 block truncate text-xs text-slate-500">{detail}</span>{/* detail may hold a relative time that ticks between SSR and hydration */}
+        </span>
+        {spark && spark.length > 1 && <Sparkline values={spark} color={sparkColor} className="h-9 w-20 shrink-0" />}
+      </dd>
     </div>
   );
 }

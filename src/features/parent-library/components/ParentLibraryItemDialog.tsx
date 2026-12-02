@@ -16,7 +16,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { TKey } from "@/i18n/messages";
 import { cn } from "@/lib/utils";
 
-const KINDS: ParentLibraryKind[] = ["ACTION", "VIDEO", "ACTIVITY", "ROOM", "DOCUMENT", "LINK"];
+const KINDS: ParentLibraryKind[] = ["ACTION", "VIDEO", "ACTIVITY", "ROOM", "DOCUMENT", "LINK", "SCRIPT"];
 const CONDITIONS: ParentLibraryCondition[] = ["ADHD", "BIPOLAR", "PSYCHOSIS"];
 const LIMITS: Partial<Record<DraftError, number>> = { titleMax: TITLE_MAX, summaryMax: SUMMARY_MAX, tagsMax: MAX_TAGS };
 

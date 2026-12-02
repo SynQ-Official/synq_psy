@@ -10,6 +10,7 @@ import {
   approveFamily, enableChildSignIn, loadChildStrainAlerts, loadFamilyObservations, rejectFamily, reinstateFamily, revokeFamily, setChildTrack, suspendFamily, updateFamilyPermissions,
 } from "@/features/family/actions";
 import { strainBadge } from "@/features/family/caregiver-strain";
+import { FamilyClinicalSection } from "@/features/family/components/FamilyClinicalSection";
 import { acknowledgeAlertAction, resolveAlertAction } from "@/features/dashboard/actions/clinical";
 import { errorMessage, unwrap, unwrapped } from "@/lib/api/action-result";
 import type { ClinicalAlert } from "@/lib/api/psychologist-types";
@@ -360,6 +361,8 @@ function FamilyRequestDialog({ request: r, onClose, onChanged }: { request: Fami
             ) : <ObservationList data={observations} />}
           </section>
         )}
+
+        {(r.status === "ACTIVE" || r.status === "SUSPENDED") && mode === "view" && <FamilyClinicalSection request={r} />}
 
         {r.status === "ACTIVE" && mode === "view" && <CaregiverStrainSection request={r} />}
 

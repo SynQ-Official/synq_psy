@@ -13,7 +13,7 @@ export const parentLibrary = {
     search: "Search titles, summaries or tags",
     searchSubmit: "Search",
   },
-  kind: { ACTION: "Action", VIDEO: "Video", ACTIVITY: "Activity", ROOM: "Room", DOCUMENT: "Document", LINK: "Link" },
+  kind: { ACTION: "Action", VIDEO: "Video", ACTIVITY: "Activity", ROOM: "Room", DOCUMENT: "Document", LINK: "Link", SCRIPT: "Crisis script" },
   condition: { ADHD: "ADHD", BIPOLAR: "Bipolar", PSYCHOSIS: "Psychosis", all: "All tracks" },
   card: { openLink: "Open link", newTab: "opens in a new tab", noLink: "No link", needsLink: "Link required before approval" },
   empty: { title: "No items here", hint: "Change the status or search, or add a new item." },

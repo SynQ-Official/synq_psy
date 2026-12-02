@@ -9,7 +9,7 @@ export const auth: Shape<typeof en> = {
     reset: { title: "Réinitialiser le mot de passe", description: "Choisissez un nouveau mot de passe pour votre compte clinicien SynQ." },
     license: { title: "Vérification de la licence", description: "Corrigez et soumettez à nouveau une licence clinicien refusée." },
   },
-  layout: { home: "Connexion SynQ", workspace: "Espace clinicien SynQ", secure: "Accès sécurisé et journalisé" },
+  layout: { home: "Connexion SynQ", workspace: "Espace clinicien SynQ", secure: "Accès sécurisé et journalisé", promise: "Votre jugement clinique reste au centre. SynQ vous aide à rester proche de chaque patient." },
   field: { optional: "(facultatif)", showPassword: "Afficher le mot de passe", hidePassword: "Masquer le mot de passe" },
   email: { label: "E-mail", required: "Saisissez votre adresse e-mail professionnelle.", invalid: "Saisissez une adresse e-mail valide." },
   backToSignIn: "Retour à la connexion",

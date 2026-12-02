@@ -1,7 +1,7 @@
 import { apiClient } from "@/lib/api/api-client";
 import { queryString } from "@/lib/api/query";
 
-export type ParentLibraryKind = "ACTION" | "VIDEO" | "ACTIVITY" | "ROOM" | "DOCUMENT" | "LINK";
+export type ParentLibraryKind = "ACTION" | "VIDEO" | "ACTIVITY" | "ROOM" | "DOCUMENT" | "LINK" | "SCRIPT";
 export type ParentLibraryCondition = "ADHD" | "BIPOLAR" | "PSYCHOSIS";
 export type ParentLibraryStatus = "DRAFT" | "APPROVED" | "ARCHIVED";
 

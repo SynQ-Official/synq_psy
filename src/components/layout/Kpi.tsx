@@ -115,7 +115,7 @@ export function KpiCell({
       </div>
     </>
   );
-  const className = "group relative block bg-white p-5 transition-colors";
+  const className = "synq-kpi group relative block bg-white p-5 transition-colors";
   return href ? (
     <Link href={href} className={cn(className, "hover:bg-slate-50/70")}>
       {body}
@@ -217,7 +217,7 @@ export function Panel({
   flush?: boolean;
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-sm", className)}>
+    <section className={cn("synq-panel flex min-w-0 flex-col rounded-2xl shadow-sm", className)}>
       <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-4">
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold tracking-tight text-slate-900">{title}</h2>

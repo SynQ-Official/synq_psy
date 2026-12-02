@@ -15,7 +15,7 @@ export const parentLibrary: Shape<typeof en> = {
     search: "Rechercher dans les titres, résumés ou étiquettes",
     searchSubmit: "Rechercher",
   },
-  kind: { ACTION: "Action", VIDEO: "Vidéo", ACTIVITY: "Activité", ROOM: "Salle", DOCUMENT: "Document", LINK: "Lien" },
+  kind: { ACTION: "Action", VIDEO: "Vidéo", ACTIVITY: "Activité", ROOM: "Salle", DOCUMENT: "Document", LINK: "Lien", SCRIPT: "Script de crise" },
   condition: { ADHD: "TDAH", BIPOLAR: "Bipolaire", PSYCHOSIS: "Psychose", all: "Tous les parcours" },
   card: { openLink: "Ouvrir le lien", newTab: "s'ouvre dans un nouvel onglet", noLink: "Aucun lien", needsLink: "Lien requis avant approbation" },
   empty: { title: "Aucun élément ici", hint: "Changez le statut ou la recherche, ou ajoutez un nouvel élément." },

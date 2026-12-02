@@ -18,10 +18,10 @@ TableFooter.displayName = "TableFooter";
 const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTMLTableRowElement>>(({ className, ...props }, ref) => <tr ref={ref} className={cn("border-b border-[#f1f5f9] transition-colors hover:bg-[#f8fafc] data-[state=selected]:bg-[#f8fafc]", className)} {...props} />);
 TableRow.displayName = "TableRow";
 
-const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement>>(({ className, ...props }, ref) => <th ref={ref} className={cn("h-11 px-3 text-left align-middle text-[10px] font-semibold uppercase tracking-[0.08em] text-[#64748b] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]", className)} {...props} />);
+const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<HTMLTableCellElement>>(({ className, ...props }, ref) => <th ref={ref} className={cn("h-11 px-3 text-start align-middle text-[10px] font-semibold uppercase tracking-[0.08em] text-[#64748b] [&:has([role=checkbox])]:pe-0 [&>[role=checkbox]]:translate-y-[2px]", className)} {...props} />);
 TableHead.displayName = "TableHead";
 
-const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(({ className, ...props }, ref) => <td ref={ref} className={cn("p-3 align-middle text-[#334155] [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]", className)} {...props} />);
+const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(({ className, ...props }, ref) => <td ref={ref} className={cn("p-3 align-middle text-[#334155] [&:has([role=checkbox])]:pe-0 [&>[role=checkbox]]:translate-y-[2px]", className)} {...props} />);
 TableCell.displayName = "TableCell";
 
 const TableCaption = React.forwardRef<HTMLTableCaptionElement, React.HTMLAttributes<HTMLTableCaptionElement>>(({ className, ...props }, ref) => <caption ref={ref} className={cn("mt-4 text-sm text-[#64748b]", className)} {...props} />);

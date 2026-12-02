@@ -9,9 +9,10 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { confirmPsychologist2fa, enablePsychologist2fa } from "@/features/auth/actions/auth";
 import type { TwoFactorEnrollment } from "@/lib/api/psychologist";
 import { FormAlert } from "@/features/auth/components/AuthField";
+import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Scan QR", "Verify code", "Save backup codes"];
+const STEPS = ["auth.twoFactor.steps.scan", "auth.twoFactor.steps.verify", "auth.twoFactor.steps.backup"] as const;
 
 /**
  * Clinician TOTP enrolment wizard. Pass the setup token on the sign-in path;
@@ -24,7 +25,8 @@ export function PsyTwoFactorSetup({
   onCancel,
 }: {
   bearer?: string;
-  onComplete: () => void;
+  /** Receives the confirmed user's role when known (sign-in enrolment). */
+  onComplete: (role?: string) => void;
   onCancel?: () => void;
 }) {
   const [step, setStep] = useState(0);
@@ -35,9 +37,11 @@ export function PsyTwoFactorSetup({
   const [pending, setPending] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null);
+  const [role, setRole] = useState<string | undefined>(undefined);
   const [keyCopied, setKeyCopied] = useState(false);
   const [copiedAll, setCopiedAll] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
+  const { t } = useI18n();
 
   useEffect(() => {
     let cancelled = false;
@@ -65,8 +69,9 @@ export function PsyTwoFactorSetup({
         return;
       }
       setBackupCodes(result.backupCodes);
+      setRole(result.user.role);
       setStep(2);
-      toast.success("Authenticator verified — save your recovery codes to finish.");
+      toast.success(t("auth.twoFactor.verified"));
     } finally {
       setPending(false);
     }
@@ -79,7 +84,7 @@ export function PsyTwoFactorSetup({
       setKeyCopied(true);
       setTimeout(() => setKeyCopied(false), 1500);
     } catch {
-      toast.error("Could not copy — select the key manually.");
+      toast.error(t("auth.twoFactor.copyFailedKey"));
     }
   };
 
@@ -90,15 +95,15 @@ export function PsyTwoFactorSetup({
       setCopiedAll(true);
       setTimeout(() => setCopiedAll(false), 1500);
     } catch {
-      toast.error("Could not copy — select the codes manually.");
+      toast.error(t("auth.twoFactor.copyFailedCodes"));
     }
   };
 
   const download = () => {
     if (!backupCodes?.length) return;
     const body = [
-      "SynQ — two-factor recovery codes",
-      "Each code signs you in once if you lose your authenticator. Store them somewhere safe.",
+      t("auth.twoFactor.file.header"),
+      t("auth.twoFactor.file.note"),
       "",
       ...backupCodes,
       "",
@@ -106,7 +111,7 @@ export function PsyTwoFactorSetup({
     const url = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "vitamind-recovery-codes.txt";
+    link.download = "synq-recovery-codes.txt";
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -120,7 +125,7 @@ export function PsyTwoFactorSetup({
         <div className="flex gap-2">
           {onCancel && (
             <Button variant="secondary" onClick={onCancel}>
-              Back
+              {t("auth.twoFactor.back")}
             </Button>
           )}
           <Button
@@ -130,7 +135,7 @@ export function PsyTwoFactorSetup({
               setAttempt((n) => n + 1);
             }}
           >
-            Try again
+            {t("auth.twoFactor.retry")}
           </Button>
         </div>
       </div>
@@ -139,12 +144,12 @@ export function PsyTwoFactorSetup({
 
   return (
     <div className="space-y-5">
-      <ol className="flex items-center gap-2" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
-        {STEPS.map((label, i) => {
+      <ol className="flex items-center gap-2" aria-label={t("auth.twoFactor.stepOf", { current: step + 1, total: STEPS.length })}>
+        {STEPS.map((labelKey, i) => {
           const done = i < step;
           const active = i === step;
           return (
-            <li key={label} className={cn("flex min-w-0 items-center gap-2", i < STEPS.length - 1 ? "flex-1" : "flex-none")}>
+            <li key={labelKey} className={cn("flex min-w-0 items-center gap-2", i < STEPS.length - 1 ? "flex-1" : "flex-none")}>
               <span
                 className={cn(
                   "grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold",
@@ -156,7 +161,7 @@ export function PsyTwoFactorSetup({
                 {done ? <Check size={12} strokeWidth={3} aria-hidden /> : i + 1}
               </span>
               <span className={cn("whitespace-nowrap text-xs", active ? "font-semibold text-slate-900" : "sr-only")}>
-                {label}
+                {t(labelKey)}
               </span>
               {i < STEPS.length - 1 && <span className={cn("h-px min-w-4 flex-1", done || active ? "bg-slate-900" : "bg-slate-200")} aria-hidden />}
             </li>
@@ -169,30 +174,30 @@ export function PsyTwoFactorSetup({
           <div className="space-y-1">
             <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <ScanLine size={16} aria-hidden className="text-teal-700" />
-              Scan this QR code with your authenticator app
+              {t("auth.twoFactor.scanTitle")}
             </p>
-            <p className="text-[13px] text-slate-500">Google Authenticator, 1Password, Apple Passwords — any TOTP app works.</p>
+            <p className="text-[13px] text-slate-500">{t("auth.twoFactor.scanApps")}</p>
           </div>
           <div className="flex flex-col items-center gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 sm:flex-row sm:items-start">
             {enrollment ? (
               // Data URL generated by the backend (qrcode.toDataURL); not a remote image.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={enrollment.qr_code} alt="Two-factor authentication QR code" className="size-36 shrink-0 rounded-lg border border-slate-200 bg-white p-1.5" />
+              <img src={enrollment.qr_code} alt={t("auth.twoFactor.qrAlt")} className="size-36 shrink-0 rounded-lg border border-slate-200 bg-white p-1.5" />
             ) : (
-              <span aria-label="Loading QR code" className="size-36 shrink-0 animate-pulse rounded-lg bg-slate-200/70" />
+              <span aria-label={t("auth.twoFactor.loadingQr")} className="size-36 shrink-0 animate-pulse rounded-lg bg-slate-200/70" />
             )}
-            <div className="w-full min-w-0 flex-1 space-y-1.5 text-center sm:text-left">
+            <div className="w-full min-w-0 flex-1 space-y-1.5 text-center sm:text-start">
               <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500 sm:justify-start">
-                <KeyRound size={14} aria-hidden /> Or enter this key manually
+                <KeyRound size={14} aria-hidden /> {t("auth.twoFactor.manualKey")}
               </p>
               {enrollment ? (
                 <button
                   type="button"
                   onClick={copyKey}
-                  title="Copy setup key"
+                  title={t("auth.twoFactor.copyKey")}
                   className="inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1.5 font-mono text-xs text-slate-700 transition-colors hover:border-slate-300 hover:text-slate-900"
                 >
-                  <span className="break-all text-left">{enrollment.secret}</span>
+                  <span className="break-all text-start">{enrollment.secret}</span>
                   {keyCopied ? <Check size={14} aria-hidden className="shrink-0 text-emerald-600" /> : <Copy size={14} aria-hidden className="shrink-0" />}
                 </button>
               ) : (
@@ -203,11 +208,11 @@ export function PsyTwoFactorSetup({
           <div className="flex gap-2">
             {onCancel && (
               <Button variant="secondary" onClick={onCancel} className="flex-1">
-                Cancel
+                {t("auth.twoFactor.cancel")}
               </Button>
             )}
             <Button onClick={() => setStep(1)} disabled={!enrollment} className="flex-1">
-              Continue
+              {t("auth.twoFactor.continue")}
             </Button>
           </div>
         </div>
@@ -218,9 +223,9 @@ export function PsyTwoFactorSetup({
           <div className="space-y-1">
             <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <Smartphone size={16} aria-hidden className="text-teal-700" />
-              Enter the 6-digit code your app shows
+              {t("auth.twoFactor.codeTitle")}
             </p>
-            <p className="text-[13px] text-slate-500">Codes rotate every 30 seconds — any current code works.</p>
+            <p className="text-[13px] text-slate-500">{t("auth.twoFactor.codeHelp")}</p>
           </div>
           <div className="flex justify-center">
             <InputOTP
@@ -231,7 +236,7 @@ export function PsyTwoFactorSetup({
               onComplete={confirm}
               disabled={!enrollment || pending}
               autoFocus
-              aria-label="6-digit verification code"
+              aria-label={t("auth.twoFactor.codeLabel")}
             >
               <InputOTPGroup>
                 {[0, 1, 2].map((i) => (
@@ -251,10 +256,10 @@ export function PsyTwoFactorSetup({
           <FormAlert message={error} />
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setStep(0)} disabled={pending} className="flex-1">
-              Back
+              {t("auth.twoFactor.back")}
             </Button>
             <Button onClick={() => confirm(code)} loading={pending} disabled={code.length !== 6 || !enrollment} className="flex-1">
-              Verify and continue
+              {t("auth.twoFactor.verify")}
             </Button>
           </div>
         </div>
@@ -265,14 +270,14 @@ export function PsyTwoFactorSetup({
           <div className="space-y-1">
             <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
               <ShieldCheck size={16} aria-hidden className="text-teal-700" />
-              Save your recovery codes
+              {t("auth.twoFactor.codesTitle")}
             </p>
             <p className="text-[13px] leading-5 text-slate-500">
-              Each code signs you in once if you lose your authenticator. They are shown{" "}
-              <strong className="font-semibold text-slate-700">only now</strong> — we store hashes, never the codes themselves.
+              {t("auth.twoFactor.codesIntro")}{" "}
+              <strong className="font-semibold text-slate-700">{t("auth.twoFactor.codesOnlyNow")}</strong> {t("auth.twoFactor.codesAfter")}
             </p>
           </div>
-          <ol className="grid grid-cols-2 gap-2" aria-label="Recovery codes">
+          <ol className="grid grid-cols-2 gap-2" aria-label={t("auth.twoFactor.recoveryCodes")}>
             {(backupCodes ?? []).map((c) => (
               <li
                 key={c}
@@ -285,11 +290,11 @@ export function PsyTwoFactorSetup({
           <div className="flex gap-2">
             <Button variant="secondary" onClick={copyAll} disabled={!backupCodes?.length} className="flex-1">
               {copiedAll ? <Check size={16} aria-hidden className="text-emerald-600" /> : <Copy size={16} aria-hidden />}
-              {copiedAll ? "Copied!" : "Copy all"}
+              {copiedAll ? t("auth.twoFactor.copied") : t("auth.twoFactor.copyAll")}
             </Button>
             <Button variant="secondary" onClick={download} disabled={!backupCodes?.length} className="flex-1">
               <Download size={16} aria-hidden />
-              Download (.txt)
+              {t("auth.twoFactor.download")}
             </Button>
           </div>
           <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 px-3 py-2.5 text-[13px] leading-5 text-slate-500 transition-colors has-checked:border-teal-600/40 has-checked:bg-teal-50/50 has-checked:text-slate-700">
@@ -299,10 +304,10 @@ export function PsyTwoFactorSetup({
               onChange={(e) => setAcknowledged(e.target.checked)}
               className="mt-0.5 size-4 shrink-0 cursor-pointer accent-teal-700"
             />
-            <span>I stored these codes somewhere safe. I understand they will never be shown again.</span>
+            <span>{t("auth.twoFactor.codesAck")}</span>
           </label>
-          <Button onClick={onComplete} disabled={!acknowledged} className="w-full">
-            Done — finish setup
+          <Button onClick={() => onComplete(role)} disabled={!acknowledged} className="w-full">
+            {t("auth.twoFactor.finish")}
           </Button>
         </div>
       )}

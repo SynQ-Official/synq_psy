@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 /* ════════════════════════════════════════
-   VITAMIND PSY — CLINICAL DESIGN SYSTEM
-   Pure white canvas · slate ink · teal clinical accent
+   SYNQ PSY — CLINICAL DESIGN SYSTEM
+   Light canvas · logo blue ink · sage growth · gold warmth
    Pastel risk scale: emerald → amber → orange → red
    ════════════════════════════════════════ */
 
@@ -19,11 +19,18 @@
   --foreground-muted: #64748b;
   --foreground-soft: #94a3b8;
 
-  /* Primary = ink (CTAs, active nav). Brand = clinical teal (links, data, focus) */
-  --primary: #0f172a;
-  --primary-deep: #020617;
-  --primary-soft: #f1f5f9;
-  --primary-faint: #f8fafc;
+  /* SynQ logo palette. Gold and sage are decorative only (never body text). */
+  --synq-blue: #1f5c85;
+  --synq-sage: #5a9a80;
+  --synq-gold: #d9a441;
+  --synq-ribbon: linear-gradient(90deg, var(--synq-blue), var(--synq-sage) 55%, var(--synq-gold));
+  --canvas: #f2f6f6;
+
+  /* Primary = deep logo blue (CTAs, active pills). Brand = clinical teal (links, data, focus) */
+  --primary: #174766;
+  --primary-deep: #0f324a;
+  --primary-soft: #edf4f8;
+  --primary-faint: #f6fafb;
   --brand: #0f766e;
   --brand-strong: #115e59;
   --brand-soft: #f0fdfa;
@@ -49,9 +56,9 @@
   --info-border: #bae6fd;
 
   /* Charts — one teal hero series, calm companions, risk hues reserved for risk */
-  --chart-1: #0d9488;
-  --chart-2: #6366f1;
-  --chart-3: #0ea5e9;
+  --chart-1: #1f6c99;
+  --chart-2: #4f9a7f;
+  --chart-3: #7c6fd6;
   --chart-4: #f59e0b;
   --chart-5: #94a3b8;
   --chart-6: #e11d48;
@@ -158,7 +165,7 @@ span, label, small { color: inherit; }
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .dashboard-card:hover {
-  border-color: #e2e8f0;
+  border-color: rgba(31, 92, 133, 0.22);
   box-shadow: var(--shadow-md);
 }
 .surface-subtle {
@@ -206,7 +213,7 @@ span, label, small { color: inherit; }
 /* ═════ SIDEBAR ═════ */
 .sidebar {
   background: var(--surface);
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
 }
 .sidebar-link {
   position: relative;
@@ -312,4 +319,85 @@ img, svg, canvas { max-width: 100%; }
 @keyframes logo-shadow {
   0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 0.6; }
   50% { transform: translateX(-50%) scaleX(0.8); opacity: 0.35; }
+}
+
+/* ═════ RTL ═════ */
+/* Directional icons point the reading way. Tailwind v4 moves/rotates with the `translate`/`rotate` properties, so this transform composes with them. */
+[dir="rtl"] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-chevrons-right, .lucide-chevrons-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-arrow-up-right, .lucide-arrow-up-left, .lucide-panel-left-close, .lucide-panel-left-open, .lucide-corner-down-left, .lucide-log-out) {
+  transform: scaleX(-1);
+}
+
+/* ═════ SYNQ IDENTITY ═════ */
+/* Logo ribbon (blue → sage → gold) as a thin signature line. */
+@layer base { .synq-ribbon-top { position: relative; } } /* layered so `sticky` utilities still win */
+.synq-ribbon-top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--synq-ribbon);
+}
+
+/* Page hero: airy light surface, colour travelling along the logo's interlocking curves. */
+.synq-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid rgba(31, 92, 133, 0.12);
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(60% 140% at 100% 0%, rgba(90, 154, 128, 0.16), transparent 65%),
+    radial-gradient(40% 110% at 70% 120%, rgba(217, 164, 65, 0.18), transparent 70%),
+    linear-gradient(120deg, #fff 30%, #f1f7fb);
+  box-shadow: 0 18px 40px -30px rgba(23, 71, 102, 0.45);
+}
+.synq-hero::after {
+  content: "";
+  position: absolute;
+  inset-block: -18%;
+  inset-inline-end: -2%;
+  width: min(30rem, 55%);
+  z-index: -1;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20480%20320%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cstyle%3E.l%7Bstroke-dasharray%3A18%2082%3Banimation%3Af%2011s%20linear%20infinite%7D%40keyframes%20f%7Bto%7Bstroke-dashoffset%3A-100%7D%7D%40media%28prefers-reduced-motion%3Areduce%29%7B.l%7Banimation%3Anone%7D%7D%3C/style%3E%3Cpath%20d%3D%22M60%20160a110%20110%200%201%200%20220%200a110%20110%200%201%200-220%200%22%20stroke%3D%22%234fa3d1%22%20stroke-opacity%3D%22.28%22/%3E%3Cpath%20class%3D%22l%22%20pathLength%3D%22100%22%20d%3D%22M60%20160a110%20110%200%201%200%20220%200a110%20110%200%201%200-220%200%22%20stroke%3D%22%234fa3d1%22%20stroke-width%3D%222.5%22%20style%3D%22animation-delay%3A0s%22/%3E%3Cpath%20d%3D%22M200%20160a110%20110%200%201%200%20220%200a110%20110%200%201%200-220%200%22%20stroke%3D%22%23e6b455%22%20stroke-opacity%3D%22.28%22/%3E%3Cpath%20class%3D%22l%22%20pathLength%3D%22100%22%20d%3D%22M200%20160a110%20110%200%201%200%20220%200a110%20110%200%201%200-220%200%22%20stroke%3D%22%23e6b455%22%20stroke-width%3D%222.5%22%20style%3D%22animation-delay%3A-4s%22/%3E%3Cpath%20d%3D%22M240%20300C170%20235%20180%20170%20240%20130S300%2055%20262%2020%22%20stroke%3D%22%237cc4a4%22%20stroke-opacity%3D%22.28%22/%3E%3Cpath%20class%3D%22l%22%20pathLength%3D%22100%22%20d%3D%22M240%20300C170%20235%20180%20170%20240%20130S300%2055%20262%2020%22%20stroke%3D%22%237cc4a4%22%20stroke-width%3D%222.5%22%20style%3D%22animation-delay%3A-2s%22/%3E%3C/svg%3E") right center / contain no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 50%);
+  mask-image: linear-gradient(90deg, transparent, #000 50%);
+}
+[dir="rtl"] .synq-hero::after { transform: scaleX(-1); }
+.synq-hero h1 { color: var(--primary); font-size: clamp(1.6rem, 2.4vw, 2.15rem); font-weight: 650; letter-spacing: -0.035em; }
+.synq-hero .text-teal-700 { display: flex; align-items: center; gap: 0.625rem; }
+.synq-hero .text-teal-700::before { content: ""; width: 2rem; height: 3px; border-radius: 3px; background: var(--synq-ribbon); }
+
+/* Panels: gradient hairline border that lights up on hover. */
+.synq-panel {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(135deg, rgba(31, 92, 133, 0.4), #e2e8f0 35%, #e2e8f0 65%, rgba(217, 164, 65, 0.55)) border-box;
+  transition: box-shadow 0.25s ease;
+}
+.synq-panel:hover { box-shadow: 0 16px 36px -22px rgba(23, 71, 102, 0.45); }
+
+/* KPI cells reveal the ribbon on hover / keyboard focus. */
+.synq-kpi::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--synq-ribbon);
+  transform: scaleX(0);
+  transition: transform 0.3s ease;
+}
+.synq-kpi:hover::after, .synq-kpi:focus-visible::after { transform: scaleX(1); }
+
+/* Active navigation marker */
+.synq-nav-active::before {
+  content: "";
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--synq-blue), var(--synq-sage) 55%, var(--synq-gold));
 }

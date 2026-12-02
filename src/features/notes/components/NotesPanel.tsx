@@ -22,11 +22,17 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
+import type { Locale } from "@/i18n/config";
+import { DATE_LOCALES } from "@/i18n/format";
+import { useI18n } from "@/i18n/I18nProvider";
 
 type NoteInput = { title: string; content: string };
 const errorMessage = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+const STAMP_PATTERN: Record<Locale, string> = { en: "MMM d, yyyy · HH:mm", fr: "d MMM yyyy · HH:mm" };
 
 export function NotesPanel({ patientId, initialNotes }: { patientId: string; initialNotes: PsychologistNote[] }) {
+  const { t, locale } = useI18n();
+  const dateLocale = DATE_LOCALES[locale];
   const [notes, setNotes] = useState(initialNotes);
   const [query, setQuery] = useState("");
 
@@ -40,9 +46,9 @@ export function NotesPanel({ patientId, initialNotes }: { patientId: string; ini
     try {
       const note = await createPatientNote(patientId, data);
       setNotes((current) => [note, ...current]);
-      toast.success("Note saved");
+      toast.success(t("progress.record.toast.saved"));
     } catch (error) {
-      toast.error(errorMessage(error, "Could not create this note."));
+      toast.error(errorMessage(error, t("progress.record.toast.createError")));
       throw error;
     }
   };
@@ -51,9 +57,9 @@ export function NotesPanel({ patientId, initialNotes }: { patientId: string; ini
     try {
       const updated = await updatePatientNote(patientId, note.id, data);
       setNotes((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-      toast.success("Note updated");
+      toast.success(t("progress.record.toast.updated"));
     } catch (error) {
-      toast.error(errorMessage(error, "Could not update this note."));
+      toast.error(errorMessage(error, t("progress.record.toast.updateError")));
       throw error;
     }
   };
@@ -62,9 +68,9 @@ export function NotesPanel({ patientId, initialNotes }: { patientId: string; ini
     try {
       await deletePatientNote(patientId, note.id);
       setNotes((current) => current.filter((item) => item.id !== note.id));
-      toast.success("Note deleted");
+      toast.success(t("progress.record.toast.deleted"));
     } catch (error) {
-      toast.error(errorMessage(error, "Could not delete this note."));
+      toast.error(errorMessage(error, t("progress.record.toast.deleteError")));
     }
   };
 
@@ -72,15 +78,15 @@ export function NotesPanel({ patientId, initialNotes }: { patientId: string; ini
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="w-full sm:max-w-xs">
-          <Input icon={<Search size={15} />} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes…" aria-label="Search notes" className="h-9" />
+          <Input icon={<Search size={15} />} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("progress.record.search")} aria-label={t("progress.record.search")} className="h-9" />
         </div>
         <NoteDialog patientId={patientId} onSave={create} />
       </div>
 
       {notes.length === 0 ? (
-        <ChartEmpty title="No clinical notes yet" hint="Start with a SOAP, DAP or risk-review template." action={<NoteDialog patientId={patientId} onSave={create} />} />
+        <ChartEmpty title={t("progress.record.empty")} hint={t("progress.record.emptyHint")} action={<NoteDialog patientId={patientId} onSave={create} />} />
       ) : visible.length === 0 ? (
-        <p className="py-8 text-center text-sm text-slate-500">No notes match “{query}”.</p>
+        <p className="py-8 text-center text-sm text-slate-500">{t("progress.record.noMatch", { query })}</p>
       ) : (
         <ul className="space-y-3">
           <AnimatePresence initial={false}>
@@ -92,10 +98,12 @@ export function NotesPanel({ patientId, initialNotes }: { patientId: string; ini
                       <FileText size={15} />
                     </span>
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-slate-900">{note.title ?? "Untitled note"}</h3>
+                      <h3 className="truncate text-sm font-semibold text-slate-900">{note.title ?? t("progress.shared.untitled")}</h3>
                       <p className="text-xs text-slate-500">
-                        <time dateTime={note.createdAt}>{format(new Date(note.createdAt), "MMM d, yyyy · HH:mm")}</time>
-                        {note.updatedAt && note.updatedAt !== note.createdAt && ` · edited ${formatDistanceToNowStrict(new Date(note.updatedAt), { addSuffix: true })}`}
+                        <time dateTime={note.createdAt}>{format(new Date(note.createdAt), STAMP_PATTERN[locale], { locale: dateLocale })}</time>
+                        {note.updatedAt && note.updatedAt !== note.createdAt && (
+                          ` · ${t("progress.record.edited", { when: formatDistanceToNowStrict(new Date(note.updatedAt), { addSuffix: true, locale: dateLocale }) })}`
+                        )}
                       </p>
                     </div>
                   </div>
@@ -103,19 +111,21 @@ export function NotesPanel({ patientId, initialNotes }: { patientId: string; ini
                     <NoteDialog patientId={patientId} note={note} onSave={update(note)} />
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon-sm" aria-label="Delete note" className="hover:bg-red-50 hover:text-red-700">
+                        <Button variant="ghost" size="icon-sm" aria-label={t("progress.record.delete")} className="hover:bg-red-50 hover:text-red-700">
                           <Trash2 size={14} aria-hidden />
                         </Button>
                       </AlertDialogTrigger>
                       <AlertDialogContent>
                         <AlertDialogHeader>
-                          <AlertDialogTitle>Delete this note?</AlertDialogTitle>
-                          <AlertDialogDescription>“{note.title ?? "Untitled note"}” will be permanently removed from the record.</AlertDialogDescription>
+                          <AlertDialogTitle>{t("progress.record.deleteTitle")}</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            {t("progress.record.deleteDescription", { title: note.title ?? t("progress.shared.untitled") })}
+                          </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogCancel>{t("progress.shared.cancel")}</AlertDialogCancel>
                           <AlertDialogAction onClick={() => void remove(note)} className="bg-red-600 text-white hover:bg-red-700">
-                            Delete note
+                            {t("progress.record.delete")}
                           </AlertDialogAction>
                         </AlertDialogFooter>
                       </AlertDialogContent>

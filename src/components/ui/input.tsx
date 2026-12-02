@@ -12,14 +12,14 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
 export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, icon, trailing, ...props }, ref) => (
   <div className="relative w-full">
     {icon && (
-      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">{icon}</span>
+      <span className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400">{icon}</span>
     )}
     <input
       ref={ref}
-      className={cn("input-ui h-11 rounded-xl text-sm", icon ? "pl-10" : "pl-3.5", trailing ? "pr-11" : "pr-3.5", className)}
+      className={cn("input-ui h-11 rounded-xl text-sm", icon ? "ps-10" : "ps-3.5", trailing ? "pe-11" : "pe-3.5", className)}
       {...props}
     />
-    {trailing && <span className="absolute right-1.5 top-1/2 -translate-y-1/2">{trailing}</span>}
+    {trailing && <span className="absolute end-1.5 top-1/2 -translate-y-1/2">{trailing}</span>}
   </div>
 ));
 

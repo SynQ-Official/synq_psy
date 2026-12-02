@@ -18,8 +18,11 @@ import { KpiCell, KpiGrid, Panel, Segmented } from "@/components/layout/Kpi";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
-import { PatientAvatar } from "@/features/dashboard/components/overview/PracticeOverview";
+import { PatientAvatar } from "@/features/dashboard/components/overview/PatientAvatar";
 import { useNow } from "@/hooks/use-now";
+import { useI18n } from "@/i18n/I18nProvider";
+import { DATE_LOCALES } from "@/i18n/format";
+import { LOCALE_META } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import { unwrapped } from "@/lib/api/action-result";
 
@@ -27,30 +30,33 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const RANGE_DAYS = 7;
 
-const coverageSchema = z
-  .object({
-    mode: z.enum(["ABSENCE", "COVER", "ON_CALL"]),
-    coveringId: z.string().trim().min(1, "Choose who covers this period."),
-    absentId: z.string().trim().optional(),
-    startsAt: z.string().min(1, "Choose a start time."),
-    endsAt: z.string().min(1, "Choose an end time."),
-  })
-  .refine((value) => !value.startsAt || !value.endsAt || value.endsAt > value.startsAt, { path: ["endsAt"], message: "End must be after the start." })
-  .refine((value) => value.mode !== "COVER" || Boolean(value.absentId), { path: ["absentId"], message: "Choose the colleague who is away." })
-  .refine((value) => value.mode !== "ABSENCE" || value.coveringId !== "", { path: ["coveringId"], message: "Choose who covers you." });
+type Translate = ReturnType<typeof useI18n>["t"];
 
-type CoverageFormValues = z.infer<typeof coverageSchema>;
+const coverageSchema = (t: Translate) =>
+  z
+    .object({
+      mode: z.enum(["ABSENCE", "COVER", "ON_CALL"]),
+      coveringId: z.string().trim().min(1, t("schedule.coverage.validation.covering")),
+      absentId: z.string().trim().optional(),
+      startsAt: z.string().min(1, t("schedule.coverage.validation.start")),
+      endsAt: z.string().min(1, t("schedule.coverage.validation.end")),
+    })
+    .refine((value) => !value.startsAt || !value.endsAt || value.endsAt > value.startsAt, { path: ["endsAt"], message: t("schedule.coverage.validation.endAfterStart") })
+    .refine((value) => value.mode !== "COVER" || Boolean(value.absentId), { path: ["absentId"], message: t("schedule.coverage.validation.absent") })
+    .refine((value) => value.mode !== "ABSENCE" || value.coveringId !== "", { path: ["coveringId"], message: t("schedule.coverage.validation.coveringAbsence") });
+
+type CoverageFormValues = z.infer<ReturnType<typeof coverageSchema>>;
 type View = "upcoming" | "past";
 
-const MODES = {
-  ABSENCE: { label: "I will be away", hint: "A colleague takes your patients and alerts." },
-  COVER: { label: "Cover for a colleague", hint: "Book a replacement for someone else (clinic lead)." },
-  ON_CALL: { label: "Clinic on-call", hint: "Who receives urgent alerts for the whole clinic (clinic lead)." },
+const MODE_KEYS = {
+  ABSENCE: { label: "schedule.coverage.modes.ABSENCE.label", hint: "schedule.coverage.modes.ABSENCE.hint" },
+  COVER: { label: "schedule.coverage.modes.COVER.label", hint: "schedule.coverage.modes.COVER.hint" },
+  ON_CALL: { label: "schedule.coverage.modes.ON_CALL.label", hint: "schedule.coverage.modes.ON_CALL.hint" },
 } as const;
 
 const TYPE_META = {
-  ON_CALL: { label: "On-call", variant: "brand" as const, bar: "bg-teal-500", soft: "bg-teal-50 ring-teal-200" },
-  LEAVE_COVER: { label: "Leave cover", variant: "info" as const, bar: "bg-indigo-500", soft: "bg-indigo-50 ring-indigo-200" },
+  ON_CALL: { label: "schedule.coverage.types.ON_CALL" as const, variant: "brand" as const, bar: "bg-teal-500", soft: "bg-teal-50 ring-teal-200" },
+  LEAVE_COVER: { label: "schedule.coverage.types.LEAVE_COVER" as const, variant: "info" as const, bar: "bg-indigo-500", soft: "bg-indigo-50 ring-indigo-200" },
 };
 
 const personName = (person: { firstName: string; lastName: string }) => `${person.firstName} ${person.lastName}`.trim();
@@ -84,14 +90,23 @@ function findGaps(shifts: CoverageShift[], from: number, to: number) {
 const toLocalInput = (ms: number) => format(ms, "yyyy-MM-dd'T'HH:mm");
 
 export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser }: { initialCoverage: CoverageShift[]; colleagues: Colleague[]; canEdit: boolean; currentUser: { id: string; name: string } }) {
+  const { t, locale } = useI18n();
+  const dfLocale = DATE_LOCALES[locale];
+  const bcp47 = LOCALE_META[locale].bcp47;
   const now = useNow();
   const [coverage, setCoverage] = useState(initialCoverage);
   const [view, setView] = useState<View>("upcoming");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const form = useForm<CoverageFormValues>({ resolver: zodResolver(coverageSchema), defaultValues: { mode: "ABSENCE", coveringId: "", absentId: "", startsAt: "", endsAt: "" } });
+  const schema = useMemo(() => coverageSchema(t), [t]);
+  const resolver = useMemo(() => zodResolver(schema), [schema]);
+  const form = useForm<CoverageFormValues>({ resolver, defaultValues: { mode: "ABSENCE", coveringId: "", absentId: "", startsAt: "", endsAt: "" } });
 
   const mode = useWatch({ control: form.control, name: "mode" });
   const watchedAbsent = useWatch({ control: form.control, name: "absentId" });
+
+  const dayTime = (value: Date) => format(value, t("schedule.dates.dayTime"), { locale: dfLocale });
+  const weekdayClock = (value: Date | number) => format(value, t("schedule.dates.weekdayClock"), { locale: dfLocale });
+  const elapsed = (start: Date | number, end: Date | number) => formatDistanceStrict(end, start, { locale: dfLocale });
 
   const windowStart = useMemo(() => {
     const date = new Date(now);
@@ -157,9 +172,9 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
       });
       setCoverage((current) => [result, ...current]);
       setDialogOpen(false);
-      toast.success("Coverage saved");
+      toast.success(t("schedule.coverage.toast.saved"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to save coverage");
+      toast.error(error instanceof Error ? error.message : t("schedule.coverage.toast.saveFailed"));
     }
   });
 
@@ -169,9 +184,9 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
     try {
       await unwrapped(removeCoverageAction)(shift.id);
       setCoverage((current) => current.filter((item) => item.id !== shift.id));
-      toast.success("Shift cancelled");
+      toast.success(t("schedule.coverage.toast.shiftCancelled"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to cancel this shift");
+      toast.error(error instanceof Error ? error.message : t("schedule.coverage.toast.cancelFailed"));
     } finally {
       setCancellingId(null);
     }
@@ -182,41 +197,45 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
   const status = (shift: CoverageShift) =>
     +new Date(shift.startsAt) <= now && +new Date(shift.endsAt) > now ? "live" : +new Date(shift.endsAt) <= now ? "ended" : "upcoming";
 
+  const shiftTitle = (shift: CoverageShift) =>
+    t("schedule.coverage.rota.shiftTitle", { type: t(TYPE_META[shift.type].label), start: weekdayClock(new Date(shift.startsAt)), end: weekdayClock(new Date(shift.endsAt)) }) +
+    (shift.absent ? t("schedule.coverage.rota.forAbsent", { name: personName(shift.absent) }) : "");
+
   return (
     <div className="space-y-6">
       <DashboardPageHeader
-        eyebrow="Practice"
-        title="Coverage & on-call"
-        description="Who receives urgent alerts, and when. Keep the next seven days fully covered."
+        eyebrow={t("schedule.coverage.eyebrow")}
+        title={t("schedule.coverage.title")}
+        description={t("schedule.coverage.description")}
         action={
           <Dialog open={dialogOpen} onOpenChange={openDialog}>
             <DialogTrigger asChild>
-              <Button size="sm"><Plus size={14} aria-hidden /> {canEdit ? "Add coverage" : "I will be away"}</Button>
+              <Button size="sm"><Plus size={14} aria-hidden /> {canEdit ? t("schedule.coverage.addCoverage") : t("schedule.coverage.leaveAbsence")}</Button>
             </DialogTrigger>
             <DialogContent className="max-w-xl">
               <DialogHeader>
-                <DialogTitle>Add coverage</DialogTitle>
-                <DialogDescription>Alerts route to the covering clinician for the whole window, and they can open the patients concerned (each patient&apos;s consent still applies).</DialogDescription>
+                <DialogTitle>{t("schedule.coverage.dialogTitle")}</DialogTitle>
+                <DialogDescription>{t("schedule.coverage.dialogDescription")}</DialogDescription>
               </DialogHeader>
               <Form {...form}>
                 <form onSubmit={submit} className="space-y-4">
                   <FormField control={form.control} name="mode" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>What is this?</FormLabel>
+                      <FormLabel>{t("schedule.coverage.whatIsThis")}</FormLabel>
                       <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
-                        {(Object.keys(MODES) as Array<keyof typeof MODES>)
-                          .filter((mode) => mode === "ABSENCE" || canEdit)
-                          .map((mode) => (
+                        {(Object.keys(MODE_KEYS) as Array<keyof typeof MODE_KEYS>)
+                          .filter((option) => option === "ABSENCE" || canEdit)
+                          .map((option) => (
                             <button
-                              key={mode}
+                              key={option}
                               type="button"
                               role="radio"
-                              aria-checked={field.value === mode}
-                              onClick={() => { field.onChange(mode); form.setValue("coveringId", ""); form.setValue("absentId", ""); }}
-                              className={cn("cursor-pointer rounded-xl border p-3 text-left transition-colors", field.value === mode ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-300")}
+                              aria-checked={field.value === option}
+                              onClick={() => { field.onChange(option); form.setValue("coveringId", ""); form.setValue("absentId", ""); }}
+                              className={cn("cursor-pointer rounded-xl border p-3 text-start transition-colors", field.value === option ? "border-slate-900 ring-1 ring-slate-900" : "border-slate-200 hover:border-slate-300")}
                             >
-                              <span className="block text-[13px] font-semibold text-slate-900">{MODES[mode].label}</span>
-                              <span className="block text-[11px] text-slate-500">{MODES[mode].hint}</span>
+                              <span className="block text-[13px] font-semibold text-slate-900">{t(MODE_KEYS[option].label)}</span>
+                              <span className="block text-[11px] text-slate-500">{t(MODE_KEYS[option].hint)}</span>
                             </button>
                           ))}
                       </div>
@@ -225,9 +244,9 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
                   {mode === "COVER" && (
                     <FormField control={form.control} name="absentId" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Who is away</FormLabel>
+                        <FormLabel>{t("schedule.coverage.whoIsAway")}</FormLabel>
                         <Select value={field.value || undefined} onValueChange={field.onChange}>
-                          <FormControl><SelectTrigger><SelectValue placeholder="Choose a colleague" /></SelectTrigger></FormControl>
+                          <FormControl><SelectTrigger><SelectValue placeholder={t("schedule.coverage.chooseColleague")} /></SelectTrigger></FormControl>
                           <SelectContent>{colleagues.map((c) => <SelectItem key={c.id} value={c.id}>{personName(c)}</SelectItem>)}</SelectContent>
                         </Select>
                         <FormMessage />
@@ -236,32 +255,36 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
                   )}
                   <FormField control={form.control} name="coveringId" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{mode === "ABSENCE" ? "Who covers you" : "Covering clinician"}</FormLabel>
+                      <FormLabel>{mode === "ABSENCE" ? t("schedule.coverage.whoCoversYou") : t("schedule.coverage.coveringClinician")}</FormLabel>
                       <Select value={field.value || undefined} onValueChange={field.onChange}>
-                        <FormControl><SelectTrigger><SelectValue placeholder={colleagues.length || mode !== "ABSENCE" ? "Choose a clinician" : "No colleague in your clinic"} /></SelectTrigger></FormControl>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder={colleagues.length || mode !== "ABSENCE" ? t("schedule.coverage.chooseClinician") : t("schedule.coverage.noColleague")} />
+                          </SelectTrigger>
+                        </FormControl>
                         <SelectContent>
-                          {mode !== "ABSENCE" && <SelectItem value={currentUser.id}>Me ({currentUser.name})</SelectItem>}
+                          {mode !== "ABSENCE" && <SelectItem value={currentUser.id}>{t("schedule.coverage.meWithName", { name: currentUser.name })}</SelectItem>}
                           {colleagues.filter((c) => c.id !== watchedAbsent).map((c) => <SelectItem key={c.id} value={c.id}>{personName(c)}</SelectItem>)}
                         </SelectContent>
                       </Select>
-                      <FormDescription>{colleagues.length === 0 ? "Cover is arranged inside a clinic. Ask the SynQ team to attach you to one." : "Only active clinicians of your clinic can cover."}</FormDescription>
+                      <FormDescription>{colleagues.length === 0 ? t("schedule.coverage.coverHint") : t("schedule.coverage.coverActiveHint")}</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )} />
                   <div className="grid gap-4 sm:grid-cols-2">
                     <FormField control={form.control} name="startsAt" render={({ field }) => (
-                      <FormItem><FormLabel>Starts</FormLabel><FormControl><Input {...field} type="datetime-local" /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>{t("schedule.coverage.starts")}</FormLabel><FormControl><Input {...field} type="datetime-local" /></FormControl><FormMessage /></FormItem>
                     )} />
                     <FormField control={form.control} name="endsAt" render={({ field }) => (
-                      <FormItem><FormLabel>Ends</FormLabel><FormControl><Input {...field} type="datetime-local" /></FormControl><FormMessage /></FormItem>
+                      <FormItem><FormLabel>{t("schedule.coverage.ends")}</FormLabel><FormControl><Input {...field} type="datetime-local" /></FormControl><FormMessage /></FormItem>
                     )} />
                   </div>
                   {stats.nextGap && (
-                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Pre-filled with the next uncovered window.</p>
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{t("schedule.coverage.prefilled")}</p>
                   )}
                   <DialogFooter>
-                    <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>Cancel</Button>
-                    <Button type="submit" loading={form.formState.isSubmitting}>Save coverage</Button>
+                    <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>{t("schedule.sessions.cancel")}</Button>
+                    <Button type="submit" loading={form.formState.isSubmitting}>{t("schedule.coverage.saveCoverage")}</Button>
                   </DialogFooter>
                 </form>
               </Form>
@@ -272,31 +295,43 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
 
       <KpiGrid>
         <KpiCell
-          label="On call now"
-          value={stats.onCallNow.length === 0 ? "Nobody" : stats.onCallNow.length === 1 ? personName(stats.onCallNow[0].covering) : `${stats.onCallNow.length} clinicians`}
+          label={t("schedule.coverage.kpi.onCallLabel")}
+          value={
+            stats.onCallNow.length === 0
+              ? t("schedule.coverage.kpi.nobody")
+              : stats.onCallNow.length === 1
+                ? personName(stats.onCallNow[0].covering)
+                : t("schedule.coverage.kpi.clinicians", { count: stats.onCallNow.length })
+          }
           tone={stats.onCallNow.length === 0 ? "danger" : undefined}
-          hint={stats.onCallNow[0] ? `Until ${format(new Date(stats.onCallNow[0].endsAt), "EEE HH:mm")}` : "Alerts have no on-call owner"}
+          hint={stats.onCallNow[0] ? t("schedule.coverage.kpi.untilTime", { time: format(new Date(stats.onCallNow[0].endsAt), t("schedule.dates.weekdayClock"), { locale: dfLocale }) }) : t("schedule.coverage.kpi.noOwner")}
           icon={<ShieldCheck size={15} aria-hidden />}
         />
-        <KpiCell label="Coverage next 7 days" value={stats.coveredPct} unit="%" tone={stats.coveredPct < 100 ? "warning" : undefined} hint={`${stats.gapHours} uncovered hours`} />
         <KpiCell
-          label="Next gap"
-          value={stats.nextGap ? format(stats.nextGap[0], "EEE HH:mm") : "None"}
-          tone={stats.nextGap ? "warning" : undefined}
-          hint={stats.nextGap ? `Lasts ${formatDistanceStrict(stats.nextGap[1], stats.nextGap[0])}` : "Fully covered for 7 days"}
+          label={t("schedule.coverage.kpi.coverage")}
+          value={stats.coveredPct}
+          unit="%"
+          tone={stats.coveredPct < 100 ? "warning" : undefined}
+          hint={t("schedule.coverage.kpi.uncoveredHours", { hours: stats.gapHours })}
         />
-        <KpiCell label="Upcoming shifts" value={stats.upcoming} hint="Starting in the next 7 days" icon={<CalendarClock size={15} aria-hidden />} />
+        <KpiCell
+          label={t("schedule.coverage.kpi.nextGap")}
+          value={stats.nextGap ? weekdayClock(stats.nextGap[0]) : t("schedule.coverage.kpi.none")}
+          tone={stats.nextGap ? "warning" : undefined}
+          hint={stats.nextGap ? t("schedule.coverage.kpi.lasts", { duration: elapsed(stats.nextGap[0], stats.nextGap[1]) }) : t("schedule.coverage.kpi.fullyCovered")}
+        />
+        <KpiCell label={t("schedule.coverage.kpi.upcomingShifts")} value={stats.upcoming} hint={t("schedule.coverage.kpi.upcomingHint")} icon={<CalendarClock size={15} aria-hidden />} />
       </KpiGrid>
 
       {/* Rota */}
       <Panel
-        title="Rota"
-        description={`${format(windowStart, "MMM d")} – ${format(windowEnd - 1, "MMM d")}`}
+        title={t("schedule.coverage.rota.title")}
+        description={`${format(windowStart, t("schedule.dates.monthDay"), { locale: dfLocale })} – ${format(windowEnd - 1, t("schedule.dates.monthDay"), { locale: dfLocale })}`}
         action={
           <span className="flex items-center gap-3 text-[11px] text-slate-500">
-            <span className="flex items-center gap-1.5"><span aria-hidden className="h-2 w-3 rounded-sm bg-teal-500" /> On-call</span>
-            <span className="flex items-center gap-1.5"><span aria-hidden className="h-2 w-3 rounded-sm bg-indigo-500" /> Leave cover</span>
-            <span className="flex items-center gap-1.5"><span aria-hidden className="h-2 w-3 rounded-sm bg-[repeating-linear-gradient(135deg,#fca5a5_0_3px,#fee2e2_3px_6px)]" /> Uncovered</span>
+            <span className="flex items-center gap-1.5"><span aria-hidden className="h-2 w-3 rounded-sm bg-teal-500" /> {t("schedule.coverage.rota.legendOnCall")}</span>
+            <span className="flex items-center gap-1.5"><span aria-hidden className="h-2 w-3 rounded-sm bg-indigo-500" /> {t("schedule.coverage.rota.legendLeave")}</span>
+            <span className="flex items-center gap-1.5"><span aria-hidden className="h-2 w-3 rounded-sm bg-[repeating-linear-gradient(135deg,#fca5a5_0_3px,#fee2e2_3px_6px)]" /> {t("schedule.coverage.rota.legendUncovered")}</span>
           </span>
         }
       >
@@ -310,28 +345,28 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
                   const today = isSameDay(day, now);
                   return (
                     <span key={index} className={cn("text-center text-[11px]", today ? "font-semibold text-slate-900" : "text-slate-500")}>
-                      {today ? "Today" : format(day, "EEE d")}
+                      {today ? t("schedule.coverage.rota.today") : format(day, "EEE d", { locale: dfLocale })}
                     </span>
                   );
                 })}
               </div>
             </div>
 
-            {[...rota.rows.map((row) => ({ key: row.name, label: row.name, kind: "person" as const, row })), { key: "gaps", label: "Uncovered", kind: "gaps" as const, row: null }].map((entry) => (
+            {[...rota.rows.map((row) => ({ key: row.name, label: row.name, kind: "person" as const, row })), { key: "gaps", label: t("schedule.coverage.rota.uncovered"), kind: "gaps" as const, row: null }].map((entry) => (
               <div key={entry.key} className="grid grid-cols-[160px_minmax(0,1fr)] items-center border-b border-slate-100 last:border-0">
-                <span className={cn("flex items-center gap-2 truncate py-3 pr-3 text-[13px]", entry.kind === "gaps" ? "font-medium text-red-700" : "font-medium text-slate-800")}>
+                <span className={cn("flex items-center gap-2 truncate py-3 pe-3 text-[13px]", entry.kind === "gaps" ? "font-medium text-red-700" : "font-medium text-slate-800")}>
                   {entry.kind === "person" ? <PatientAvatar name={entry.label} /> : <AlertTriangle size={14} aria-hidden />}
                   <span className="truncate">{entry.label}</span>
                 </span>
                 <div className="relative h-11">
                   <div aria-hidden className="absolute inset-0 grid grid-cols-7">
-                    {Array.from({ length: RANGE_DAYS }, (_, index) => <span key={index} className="border-l border-dashed border-slate-100 first:border-0" />)}
+                    {Array.from({ length: RANGE_DAYS }, (_, index) => <span key={index} className="border-s border-dashed border-slate-100 first:border-0" />)}
                   </div>
                   {entry.kind === "person"
                     ? entry.row!.shifts.map((shift) => (
                         <span
                           key={shift.id}
-                          title={`${TYPE_META[shift.type].label} · ${format(new Date(shift.startsAt), "EEE HH:mm")} – ${format(new Date(shift.endsAt), "EEE HH:mm")}${shift.absent ? ` · for ${personName(shift.absent)}` : ""}`}
+                          title={shiftTitle(shift)}
                           className={cn("absolute top-2.5 h-6 rounded-md shadow-sm", TYPE_META[shift.type].bar)}
                           style={position(+new Date(shift.startsAt), +new Date(shift.endsAt))}
                         />
@@ -339,7 +374,7 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
                     : rota.gaps.map(([start, end]) => (
                         <span
                           key={start}
-                          title={`Uncovered · ${format(start, "EEE HH:mm")} – ${format(end, "EEE HH:mm")}`}
+                          title={t("schedule.coverage.rota.uncoveredTitle", { start: weekdayClock(start), end: weekdayClock(end) })}
                           className="absolute top-2.5 h-6 rounded-md bg-[repeating-linear-gradient(135deg,#fca5a5_0_4px,#fee2e2_4px_8px)] ring-1 ring-inset ring-red-200"
                           style={position(start, end)}
                         />
@@ -352,31 +387,44 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
             ))}
           </div>
         </div>
-        {rota.rows.length === 0 && <p className="mt-3 text-sm text-slate-500">No shifts scheduled in the next seven days.</p>}
+        {rota.rows.length === 0 && <p className="mt-3 text-sm text-slate-500">{t("schedule.coverage.rota.empty")}</p>}
       </Panel>
 
       {/* Shift list */}
       <Panel
-        title="Shifts"
-        description={view === "upcoming" ? "Live and upcoming" : "Ended"}
+        title={t("schedule.coverage.shifts.title")}
+        description={view === "upcoming" ? t("schedule.coverage.shifts.upcomingDescription") : t("schedule.coverage.shifts.pastDescription")}
         flush
-        action={<Segmented label="Shift list" value={view} onChange={setView} options={[{ value: "upcoming", label: "Upcoming" }, { value: "past", label: "Past" }]} />}
+        action={
+          <Segmented
+            label={t("schedule.coverage.shifts.label")}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "upcoming", label: t("schedule.coverage.shifts.view.upcoming") },
+              { value: "past", label: t("schedule.coverage.shifts.view.past") },
+            ]}
+          />
+        }
       >
         {list.length === 0 ? (
           <div className="px-5 pb-5">
-            <ChartEmpty title={view === "upcoming" ? "No upcoming shifts" : "No past shifts"} hint={canEdit ? "Add coverage to route alerts." : "Your clinic admin manages the rota."} />
+            <ChartEmpty
+              title={view === "upcoming" ? t("schedule.coverage.shifts.emptyUpcoming") : t("schedule.coverage.shifts.emptyPast")}
+              hint={canEdit ? t("schedule.coverage.shifts.emptyHintCanEdit") : t("schedule.coverage.shifts.emptyHintReadOnly")}
+            />
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="bg-slate-50/60">
-                <tr className="border-y border-slate-100 text-left text-xs text-slate-500">
-                  <th scope="col" className="py-2.5 pl-5 pr-3 font-medium">Covering</th>
-                  <th scope="col" className="px-3 py-2.5 font-medium">Type</th>
-                  <th scope="col" className="px-3 py-2.5 font-medium">Window</th>
-                  <th scope="col" className="px-3 py-2.5 font-medium">Duration</th>
-                  <th scope="col" className="px-3 py-2.5 text-right font-medium">Status</th>
-                  <th scope="col" className="py-2.5 pl-1 pr-5"><span className="sr-only">Cancel</span></th>
+                <tr className="border-y border-slate-100 text-start text-xs text-slate-500">
+                  <th scope="col" className="py-2.5 ps-5 pe-3 font-medium">{t("schedule.coverage.shifts.covering")}</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">{t("schedule.coverage.shifts.type")}</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">{t("schedule.coverage.shifts.window")}</th>
+                  <th scope="col" className="px-3 py-2.5 font-medium">{t("schedule.coverage.shifts.duration")}</th>
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium">{t("schedule.coverage.shifts.status")}</th>
+                  <th scope="col" className="py-2.5 ps-1 pe-5"><span className="sr-only">{t("schedule.coverage.shifts.cancelHeader")}</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -384,35 +432,41 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
                   const state = status(shift);
                   return (
                     <tr key={shift.id} className="transition-colors hover:bg-slate-50/70">
-                      <td className="py-3 pl-5 pr-3">
+                      <td className="py-3 ps-5 pe-3">
                         <span className="flex items-center gap-3">
                           <PatientAvatar name={personName(shift.covering)} />
                           <span className="min-w-0">
                             <span className="block truncate font-medium text-slate-900">
                               {personName(shift.covering)}
-                              {shift.covering.id === currentUser.id && <span className="ml-1.5 text-xs font-normal text-slate-500">(you)</span>}
+                              {shift.covering.id === currentUser.id && <span className="ms-1.5 text-xs font-normal text-slate-500">{t("schedule.coverage.shifts.you")}</span>}
                             </span>
-                            <span className="block text-xs text-slate-500">{shift.absent ? (shift.absent.id === currentUser.id ? "Covering your absence" : `For ${personName(shift.absent)}`) : "General on-call"}</span>
+                            <span className="block text-xs text-slate-500">
+                              {shift.absent
+                                ? shift.absent.id === currentUser.id
+                                  ? t("schedule.coverage.shifts.coveringYourAbsence")
+                                  : t("schedule.coverage.shifts.forPerson", { name: personName(shift.absent) })
+                                : t("schedule.coverage.shifts.generalOnCall")}
+                            </span>
                           </span>
                         </span>
                       </td>
-                      <td className="px-3 py-3"><Badge variant={TYPE_META[shift.type].variant}>{TYPE_META[shift.type].label}</Badge></td>
+                      <td className="px-3 py-3"><Badge variant={TYPE_META[shift.type].variant}>{t(TYPE_META[shift.type].label)}</Badge></td>
                       <td className="tabular px-3 py-3 text-xs text-slate-600">
-                        {format(new Date(shift.startsAt), "EEE MMM d, HH:mm")} – {format(new Date(shift.endsAt), isSameDay(new Date(shift.startsAt), new Date(shift.endsAt)) ? "HH:mm" : "EEE MMM d, HH:mm")}
+                        {dayTime(new Date(shift.startsAt))} – {format(new Date(shift.endsAt), isSameDay(new Date(shift.startsAt), new Date(shift.endsAt)) ? t("schedule.dates.clock") : t("schedule.dates.dayTime"), { locale: dfLocale })}
                       </td>
-                      <td className="tabular px-3 py-3 text-xs text-slate-600">{formatDistanceStrict(new Date(shift.endsAt), new Date(shift.startsAt))}</td>
-                      <td className="px-3 py-3 text-right">
+                      <td className="tabular px-3 py-3 text-xs text-slate-600">{elapsed(new Date(shift.startsAt), new Date(shift.endsAt))}</td>
+                      <td className="px-3 py-3 text-end">
                         {state === "live" ? (
-                          <Badge variant="success" dot>Live now</Badge>
+                          <Badge variant="success" dot>{t("schedule.coverage.shifts.liveNow")}</Badge>
                         ) : state === "upcoming" ? (
-                          <span className="text-xs text-slate-500">Starts {formatDistanceStrict(new Date(shift.startsAt), now, { addSuffix: true })}</span>
+                          <span className="text-xs text-slate-500">{t("schedule.coverage.shifts.startsIn", { time: formatDistanceStrict(new Date(shift.startsAt), now, { addSuffix: true, locale: dfLocale }) })}</span>
                         ) : (
-                          <Badge>Ended</Badge>
+                          <Badge>{t("schedule.coverage.shifts.ended")}</Badge>
                         )}
                       </td>
-                      <td className="py-3 pl-1 pr-5 text-right">
+                      <td className="py-3 ps-1 pe-5 text-end">
                         {canCancel(shift) && (
-                          <Button variant="ghost" size="icon-sm" aria-label="Cancel this shift" loading={cancellingId === shift.id} onClick={() => void cancel(shift)}>
+                          <Button variant="ghost" size="icon-sm" aria-label={t("schedule.coverage.shifts.cancelAria")} loading={cancellingId === shift.id} onClick={() => void cancel(shift)}>
                             <Trash2 size={14} aria-hidden />
                           </Button>
                         )}

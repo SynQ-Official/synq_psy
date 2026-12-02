@@ -9,6 +9,9 @@ import type {
   PsychologistLoginDto,
   PsychologistLoginResponse,
   PsychologistRegisterDto,
+  LicenseResubmitDto,
+  LicenseResubmitResponse,
+  LicenseStatus,
   PsychologistRegistrationResponse,
   TwoFactorEnrollment,
 } from "@/lib/api/psychologist-types";
@@ -28,7 +31,7 @@ async function authRequest<T>(endpoint: string, body?: unknown, bearer?: string)
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const message = Array.isArray(payload?.message) ? payload.message.join(", ") : payload?.message;
-    throw new ApiError(message || `Psychologist authentication failed (${response.status})`, response.status, payload?.code);
+    throw new ApiError(message || `Psychologist authentication failed (${response.status})`, response.status, payload?.code, payload);
   }
 
   const result = (payload && typeof payload === "object" && "data" in payload ? (payload as { data: T }).data : payload) as T;
@@ -43,6 +46,10 @@ export const authApi = {
   register: (dto: PsychologistRegisterDto) => authRequest<PsychologistRegistrationResponse>("/auth/psychologist/register", dto),
 
   login: (dto: PsychologistLoginDto) => authRequest<PsychologistLoginResponse>("/auth/psychologist/login", dto),
+
+  /** Licence review: the token comes from the LICENSE_REJECTED sign-in and is sent in the body, never as a bearer. */
+  licenseStatus: (licenseToken: string) => authRequest<LicenseStatus>("/auth/psychologist/license/status", { license_token: licenseToken }),
+  licenseResubmit: (dto: LicenseResubmitDto) => authRequest<LicenseResubmitResponse>("/auth/psychologist/license/resubmit", dto),
 
   /** Completes login with a TOTP code or recovery code; persists the session cookies. */
   login2fa: (dto: { temp_token: string; token: string }) => authRequest<PsychologistAuthResponse>("/auth/psychologist/login/2fa", dto),

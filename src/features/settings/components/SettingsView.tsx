@@ -2,9 +2,8 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { format } from "date-fns";
 import { toast } from "sonner";
-import { Bell, Building2, Check, Circle, Globe, KeyRound, LogOut, ShieldCheck, UserRound } from "lucide-react";
+import { Bell, Building2, Check, Circle, KeyRound, LogOut, ShieldCheck, UserRound } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -12,6 +11,7 @@ import { updatePsychologistProfile } from "@/features/settings/actions/settings"
 import { logoutPsychologist } from "@/features/auth/actions/auth";
 import { PsyTwoFactorSetup } from "@/features/auth/components/PsyTwoFactorSetup";
 import type { PsychologistProfile } from "@/lib/api/psychologist";
+import type { ClinicianRole } from "@/lib/api/psychologist-types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -20,22 +20,34 @@ import { Tabs, TabsContent, TabsList, TabsTrigger, underlineTabsList, underlineT
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { DashboardPageHeader } from "@/components/layout/DashboardUI";
 import { Panel } from "@/components/layout/Kpi";
-import { ROLE_LABELS } from "@/components/layout/Sidebar";
 import { useNow } from "@/hooks/use-now";
+import { useI18n } from "@/i18n/I18nProvider";
+import { LOCALE_META, type Locale } from "@/i18n/config";
+import type { TKey } from "@/i18n/messages";
 import { cn } from "@/lib/utils";
 import { unwrapped } from "@/lib/api/action-result";
 
-const profileSchema = z.object({
-  firstName: z.string().trim().min(1, "First name is required."),
-  lastName: z.string().trim().min(1, "Last name is required."),
-  phone: z
-    .string()
-    .trim()
-    .refine((value) => value === "" || /^\+?[\d\s()-]{7,20}$/.test(value), "Enter a valid phone number."),
-  specialties: z.string().trim(),
-  avatarUrl: z.string().trim().url("Use a complete image URL.").or(z.literal("")),
-});
-type ProfileFormValues = z.infer<typeof profileSchema>;
+/** Built with `t` so validation messages follow the active language. */
+const makeProfileSchema = (t: (key: TKey) => string) =>
+  z.object({
+    firstName: z.string().trim().min(1, t("inbox.settings.validation.firstName")),
+    lastName: z.string().trim().min(1, t("inbox.settings.validation.lastName")),
+    phone: z
+      .string()
+      .trim()
+      .refine((value) => value === "" || /^\+?[\d\s()-]{7,20}$/.test(value), t("inbox.settings.validation.phone")),
+    specialties: z.string().trim(),
+    avatarUrl: z.string().trim().url(t("inbox.settings.validation.avatarUrl")).or(z.literal("")),
+  });
+type ProfileFormValues = z.infer<ReturnType<typeof makeProfileSchema>>;
+
+const ROLE_KEY: Record<ClinicianRole, TKey> = {
+  PSYCHIATRIST: "common.roles.PSYCHIATRIST",
+  PSYCHOLOGIST: "common.roles.PSYCHOLOGIST",
+  THERAPIST: "common.roles.THERAPIST",
+  NURSE: "common.roles.NURSE",
+  CARE_COORDINATOR: "common.roles.CARE_COORDINATOR",
+};
 
 const profileDefaults = (profile: Pick<PsychologistProfile, 'firstName' | 'lastName' | 'phone' | 'specialties' | 'avatarUrl'>): ProfileFormValues => ({
   firstName: profile.firstName ?? "",
@@ -46,18 +58,20 @@ const profileDefaults = (profile: Pick<PsychologistProfile, 'firstName' | 'lastN
 });
 
 const splitSpecialties = (value: string) => value.split(",").map((item) => item.trim()).filter(Boolean);
-const formatDate = (value: string | null | undefined) => (value ? format(new Date(value), "MMM d, yyyy") : null);
+const formatDate = (value: string | null | undefined, locale: Locale) =>
+  (value ? new Intl.DateTimeFormat(LOCALE_META[locale].bcp47, { dateStyle: "medium" }).format(new Date(value)) : null);
 
 export function SettingsView({ profile }: { profile: PsychologistProfile }) {
+  const { t } = useI18n();
   return (
     <div className="space-y-6">
-      <DashboardPageHeader eyebrow="Account" title="Settings" description="Your professional profile, preferences and account security." />
+      <DashboardPageHeader eyebrow={t("inbox.settings.eyebrow")} title={t("inbox.settings.title")} description={t("inbox.settings.description")} />
       <Tabs defaultValue="profile">
-        <TabsList aria-label="Settings sections" className={underlineTabsList}>
-          <TabsTrigger value="profile" className={underlineTabsTrigger}><UserRound size={14} aria-hidden /> Profile</TabsTrigger>
-          <TabsTrigger value="preferences" className={underlineTabsTrigger}><Bell size={14} aria-hidden /> Preferences</TabsTrigger>
-          <TabsTrigger value="security" className={underlineTabsTrigger}><ShieldCheck size={14} aria-hidden /> Security & compliance</TabsTrigger>
-          <TabsTrigger value="clinic" className={underlineTabsTrigger}><Building2 size={14} aria-hidden /> Clinic</TabsTrigger>
+        <TabsList aria-label={t("inbox.settings.tabsLabel")} className={underlineTabsList}>
+          <TabsTrigger value="profile" className={underlineTabsTrigger}><UserRound size={14} aria-hidden /> {t("inbox.settings.tabs.profile")}</TabsTrigger>
+          <TabsTrigger value="preferences" className={underlineTabsTrigger}><Bell size={14} aria-hidden /> {t("inbox.settings.tabs.preferences")}</TabsTrigger>
+          <TabsTrigger value="security" className={underlineTabsTrigger}><ShieldCheck size={14} aria-hidden /> {t("inbox.settings.tabs.security")}</TabsTrigger>
+          <TabsTrigger value="clinic" className={underlineTabsTrigger}><Building2 size={14} aria-hidden /> {t("inbox.settings.tabs.clinic")}</TabsTrigger>
         </TabsList>
         <TabsContent value="profile" className="mt-6"><ProfileTab profile={profile} /></TabsContent>
         <TabsContent value="preferences" className="mt-6"><PreferencesTab profile={profile} /></TabsContent>
@@ -70,19 +84,21 @@ export function SettingsView({ profile }: { profile: PsychologistProfile }) {
 
 function ProfileTab({ profile }: { profile: PsychologistProfile }) {
   const router = useRouter();
-  const form = useForm<ProfileFormValues>({ resolver: zodResolver(profileSchema), defaultValues: profileDefaults(profile) });
+  const { t } = useI18n();
+  const schema = useMemo(() => makeProfileSchema(t), [t]);
+  const form = useForm<ProfileFormValues>({ resolver: zodResolver(schema), defaultValues: profileDefaults(profile) });
   const values = useWatch({ control: form.control });
   const { isDirty, isSubmitting } = form.formState;
 
   const checks = useMemo(
     () => [
-      { label: "Full name", done: Boolean(values.firstName && values.lastName) },
-      { label: "Phone number", done: Boolean(values.phone) },
-      { label: "At least one specialty", done: splitSpecialties(values.specialties ?? "").length > 0 },
-      { label: "License on file", done: Boolean(profile.license?.status) },
-      { label: "Clinical terms accepted", done: Boolean(profile.termsAcceptedAt) },
+      { label: t("inbox.settings.profile.checks.fullName"), done: Boolean(values.firstName && values.lastName) },
+      { label: t("inbox.settings.profile.checks.phone"), done: Boolean(values.phone) },
+      { label: t("inbox.settings.profile.checks.specialty"), done: splitSpecialties(values.specialties ?? "").length > 0 },
+      { label: t("inbox.settings.profile.checks.license"), done: Boolean(profile.license?.status) },
+      { label: t("inbox.settings.profile.checks.terms"), done: Boolean(profile.termsAcceptedAt) },
     ],
-    [values.firstName, values.lastName, values.phone, values.specialties, profile.license?.status, profile.termsAcceptedAt],
+    [t, values.firstName, values.lastName, values.phone, values.specialties, profile.license?.status, profile.termsAcceptedAt],
   );
   const completed = checks.filter((item) => item.done).length;
 
@@ -96,41 +112,41 @@ function ProfileTab({ profile }: { profile: PsychologistProfile }) {
         avatarUrl: data.avatarUrl || undefined,
       });
       form.reset(profileDefaults(result.psychologist));
-      toast.success("Profile updated");
+      toast.success(t("inbox.settings.profile.updated"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Update failed.");
+      toast.error(error instanceof Error ? error.message : t("inbox.settings.profile.updateFailed"));
     }
   });
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <Panel title="Professional profile" description="Shown to your care team and on patient-facing reports.">
+      <Panel title={t("inbox.settings.profile.title")} description={t("inbox.settings.profile.description")}>
         <Form {...form}>
           <form onSubmit={save} className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField control={form.control} name="firstName" render={({ field }) => (
-                <FormItem><FormLabel>First name</FormLabel><FormControl><Input {...field} autoComplete="given-name" /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{t("inbox.settings.profile.firstName")}</FormLabel><FormControl><Input {...field} autoComplete="given-name" /></FormControl><FormMessage /></FormItem>
               )} />
               <FormField control={form.control} name="lastName" render={({ field }) => (
-                <FormItem><FormLabel>Last name</FormLabel><FormControl><Input {...field} autoComplete="family-name" /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{t("inbox.settings.profile.lastName")}</FormLabel><FormControl><Input {...field} autoComplete="family-name" /></FormControl><FormMessage /></FormItem>
               )} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <label htmlFor="settings-email" className="text-sm font-medium text-slate-900">Work email</label>
+                <label htmlFor="settings-email" className="text-sm font-medium text-slate-900">{t("inbox.settings.profile.workEmail")}</label>
                 <Input id="settings-email" value={profile.email} disabled readOnly aria-describedby="settings-email-hint" />
-                <p id="settings-email-hint" className="text-xs text-slate-500">Managed by your clinic administrator.</p>
+                <p id="settings-email-hint" className="text-xs text-slate-500">{t("inbox.settings.profile.workEmailHint")}</p>
               </div>
               <FormField control={form.control} name="phone" render={({ field }) => (
-                <FormItem><FormLabel>Phone</FormLabel><FormControl><Input {...field} type="tel" autoComplete="tel" placeholder="+971 50 000 0000" /></FormControl><FormMessage /></FormItem>
+                <FormItem><FormLabel>{t("inbox.settings.profile.phone")}</FormLabel><FormControl><Input {...field} type="tel" autoComplete="tel" placeholder="+971 50 000 0000" /></FormControl><FormMessage /></FormItem>
               )} />
             </div>
             <FormField control={form.control} name="specialties" render={({ field }) => (
               <FormItem>
-                <FormLabel>Specialties</FormLabel>
-                <FormControl><Input {...field} placeholder="e.g. CBT, trauma, adolescent care" /></FormControl>
-                <FormDescription>Separate with commas.</FormDescription>
+                <FormLabel>{t("inbox.settings.profile.specialties")}</FormLabel>
+                <FormControl><Input {...field} placeholder={t("inbox.settings.profile.specialtiesPlaceholder")} /></FormControl>
+                <FormDescription>{t("inbox.settings.profile.specialtiesHint")}</FormDescription>
                 {splitSpecialties(field.value).length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {splitSpecialties(field.value).map((item) => <Badge key={item} variant="brand">{item}</Badge>)}
@@ -141,25 +157,28 @@ function ProfileTab({ profile }: { profile: PsychologistProfile }) {
             )} />
             <FormField control={form.control} name="avatarUrl" render={({ field }) => (
               <FormItem>
-                <FormLabel>Avatar URL <span className="font-normal text-slate-500">(optional)</span></FormLabel>
+                <FormLabel>{t("inbox.settings.profile.avatarUrl")} <span className="font-normal text-slate-500">{t("inbox.settings.profile.optional")}</span></FormLabel>
                 <FormControl><Input {...field} type="url" placeholder="https://…" /></FormControl>
                 <FormMessage />
               </FormItem>
             )} />
             <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
               <Button type="button" variant="ghost" disabled={!isDirty || isSubmitting} onClick={() => form.reset(profileDefaults(profile))}>
-                Discard
+                {t("inbox.settings.profile.discard")}
               </Button>
               <Button type="submit" loading={isSubmitting} disabled={!isDirty}>
-                Save changes
+                {t("inbox.settings.profile.save")}
               </Button>
             </div>
           </form>
         </Form>
       </Panel>
 
-      <Panel title="Profile completeness" description={`${completed} of ${checks.length} complete`}>
-        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={completed} aria-valuemin={0} aria-valuemax={checks.length} aria-label="Profile completeness">
+      <Panel
+        title={t("inbox.settings.profile.completenessTitle")}
+        description={t("inbox.settings.profile.completenessDescription", { completed, total: checks.length })}
+      >
+        <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={completed} aria-valuemin={0} aria-valuemax={checks.length} aria-label={t("inbox.settings.profile.completenessAria")}>
           <div className="h-full rounded-full bg-teal-600 transition-[width] duration-300" style={{ width: `${(completed / checks.length) * 100}%` }} />
         </div>
         <ul className="mt-4 space-y-2.5">
@@ -171,7 +190,7 @@ function ProfileTab({ profile }: { profile: PsychologistProfile }) {
                 <Circle size={20} aria-hidden className="text-slate-300" />
               )}
               {item.label}
-              <span className="sr-only">{item.done ? "(complete)" : "(incomplete)"}</span>
+              <span className="sr-only">{t(item.done ? "inbox.settings.profile.complete" : "inbox.settings.profile.incomplete")}</span>
             </li>
           ))}
         </ul>
@@ -181,21 +200,22 @@ function ProfileTab({ profile }: { profile: PsychologistProfile }) {
 }
 
 function PreferencesTab({ profile }: { profile: PsychologistProfile }) {
+  const { t } = useI18n();
   return (
     <div className="grid max-w-3xl gap-4">
-      <Panel title="Clinical notifications" description="Delivery rules agreed during onboarding.">
+      <Panel title={t("inbox.settings.preferences.title")} description={t("inbox.settings.preferences.description")}>
         <ul className="divide-y divide-slate-100">
           <SettingRow
-            title="Critical safety alerts"
-            description="High and critical alerts are delivered in-app in real time and cannot be muted."
-            value={<Badge variant={profile.termsAcceptedAt ? "success" : "warning"} dot>{profile.termsAcceptedAt ? "Always on" : "Pending terms"}</Badge>}
+            title={t("inbox.settings.preferences.criticalTitle")}
+            description={t("inbox.settings.preferences.criticalDescription")}
+            value={<Badge variant={profile.termsAcceptedAt ? "success" : "warning"} dot>{t(profile.termsAcceptedAt ? "inbox.settings.preferences.alwaysOn" : "inbox.settings.preferences.pendingTerms")}</Badge>}
           />
           <SettingRow
-            title="Weekly report reminders"
-            description="A reminder is sent when a report stays unacknowledged for 72 hours."
-            value={<Badge variant="success" dot>On</Badge>}
+            title={t("inbox.settings.preferences.reportsTitle")}
+            description={t("inbox.settings.preferences.reportsDescription")}
+            value={<Badge variant="success" dot>{t("inbox.settings.preferences.on")}</Badge>}
           />
-          <SettingRow title="Email delivery" description="No clinical data is ever sent by email." value={<Badge>Disabled by policy</Badge>} />
+          <SettingRow title={t("inbox.settings.preferences.emailTitle")} description={t("inbox.settings.preferences.emailDescription")} value={<Badge>{t("inbox.settings.preferences.disabledByPolicy")}</Badge>} />
         </ul>
       </Panel>
     </div>
@@ -204,6 +224,7 @@ function PreferencesTab({ profile }: { profile: PsychologistProfile }) {
 
 function SecurityTab({ profile }: { profile: PsychologistProfile }) {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [signingOut, setSigningOut] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const now = useNow();
@@ -224,60 +245,68 @@ function SecurityTab({ profile }: { profile: PsychologistProfile }) {
   return (
     <div className="grid max-w-3xl gap-4">
       <Panel
-        title="Professional license"
-        action={<Badge variant={profile.status === "ACTIVE" ? "success" : "warning"} dot>{profile.status === "ACTIVE" ? "Verified access" : profile.status.toLowerCase()}</Badge>}
+        title={t("inbox.settings.security.licenseTitle")}
+        action={<Badge variant={profile.status === "ACTIVE" ? "success" : "warning"} dot>{profile.status === "ACTIVE" ? t("inbox.settings.security.verifiedAccess") : profile.status.toLowerCase()}</Badge>}
       >
         <dl className="grid gap-px overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 sm:grid-cols-3">
-          <Fact label="Authority" value={license?.authorityName || license?.authority?.replaceAll("_", " ") || "Not provided"} />
-          <Fact label="Status" value={license?.status ?? "Pending"} />
-          <Fact label="Expires" value={formatDate(license?.expiresAt) ?? "—"} tone={expiringSoon ? "warning" : undefined} />
+          <Fact label={t("inbox.settings.security.authority")} value={license?.authorityName || license?.authority?.replaceAll("_", " ") || t("inbox.settings.security.notProvided")} />
+          <Fact label={t("inbox.settings.security.status")} value={license?.status ?? t("inbox.settings.security.pending")} />
+          <Fact label={t("inbox.settings.security.expires")} value={formatDate(license?.expiresAt, locale) ?? "—"} tone={expiringSoon ? "warning" : undefined} />
         </dl>
-        {expiringSoon && <p className="mt-3 text-xs font-medium text-amber-800">Your license expires within 60 days. Contact your clinic to renew it.</p>}
+        {expiringSoon && <p className="mt-3 text-xs font-medium text-amber-800">{t("inbox.settings.security.expiringSoon")}</p>}
       </Panel>
 
-      <Panel title="Compliance">
+      <Panel title={t("inbox.settings.security.complianceTitle")}>
         <ul className="divide-y divide-slate-100">
-          <SettingRow title="Clinical terms" description={profile.termsVersion ? `Version ${profile.termsVersion}` : "Current version"} value={<span className="text-sm text-slate-700">{formatDate(profile.termsAcceptedAt) ?? "Not accepted"}</span>} />
-          <SettingRow title="Account created" description="All clinical access is audited." value={<span className="text-sm text-slate-700">{formatDate(profile.createdAt)}</span>} />
+          <SettingRow
+            title={t("inbox.settings.security.clinicalTerms")}
+            description={profile.termsVersion ? t("inbox.settings.security.termsVersion", { version: profile.termsVersion }) : t("inbox.settings.security.currentVersion")}
+            value={<span className="text-sm text-slate-700">{formatDate(profile.termsAcceptedAt, locale) ?? t("inbox.settings.security.notAccepted")}</span>}
+          />
+          <SettingRow
+            title={t("inbox.settings.security.accountCreated")}
+            description={t("inbox.settings.security.auditedAccess")}
+            value={<span className="text-sm text-slate-700">{formatDate(profile.createdAt, locale)}</span>}
+          />
         </ul>
       </Panel>
 
-      <Panel title="Session">
+      <Panel title={t("inbox.settings.security.sessionTitle")}>
         <ul className="divide-y divide-slate-100">
-          <SettingRow title="Password" description="Password changes are handled by your clinic administrator." value={<KeyRound size={16} aria-hidden className="text-slate-400" />} />
+          <SettingRow title={t("inbox.settings.security.password")} description={t("inbox.settings.security.passwordHint")} value={<KeyRound size={16} aria-hidden className="text-slate-400" />} />
           <SettingRow
-            title="Two-factor authentication"
-            description={profile.is2FAEnabled ? "An authenticator code is required at every sign-in." : "Add an authenticator code to every sign-in."}
+            title={t("inbox.settings.security.twoFactor")}
+            description={t(profile.is2FAEnabled ? "inbox.settings.security.twoFactorOn" : "inbox.settings.security.twoFactorOff")}
             value={
               profile.is2FAEnabled ? (
-                <Badge variant="success" dot>Enabled</Badge>
+                <Badge variant="success" dot>{t("inbox.settings.security.enabled")}</Badge>
               ) : (
                 <Button size="sm" variant="secondary" onClick={() => setEnrolling(true)}>
-                  <ShieldCheck size={14} aria-hidden /> Enable 2FA
+                  <ShieldCheck size={14} aria-hidden /> {t("inbox.settings.security.enable")}
                 </Button>
               )
             }
           />
           <SettingRow
-            title="Sign out of this device"
-            description="Ends your session and clears secure cookies."
-            value={<Button size="sm" variant="secondary" loading={signingOut} onClick={() => void signOut()}>{!signingOut && <LogOut size={14} aria-hidden />} Sign out</Button>}
+            title={t("inbox.settings.security.signOut")}
+            description={t("inbox.settings.security.signOutHint")}
+            value={<Button size="sm" variant="secondary" loading={signingOut} onClick={() => void signOut()}>{!signingOut && <LogOut size={14} aria-hidden />} {t("inbox.settings.security.signOutButton")}</Button>}
           />
         </ul>
       </Panel>
 
       <Dialog open={enrolling} onOpenChange={setEnrolling}>
         <DialogContent className="max-w-md gap-4 overflow-x-hidden p-5 sm:p-6">
-          <DialogTitle className="sr-only">Enable two-factor authentication</DialogTitle>
+          <DialogTitle className="sr-only">{t("inbox.settings.security.enrolTitle")}</DialogTitle>
           <DialogDescription className="sr-only">
-            Enrol an authenticator app and save your recovery codes.
+            {t("inbox.settings.security.enrolDescription")}
           </DialogDescription>
           {enrolling && (
             <PsyTwoFactorSetup
               onCancel={() => setEnrolling(false)}
               onComplete={() => {
                 setEnrolling(false);
-                toast.success("Two-factor authentication enabled");
+                toast.success(t("inbox.settings.security.enabledToast"));
                 router.refresh();
               }}
             />
@@ -289,17 +318,21 @@ function SecurityTab({ profile }: { profile: PsychologistProfile }) {
 }
 
 function ClinicTab({ profile }: { profile: PsychologistProfile }) {
+  const { t } = useI18n();
   const clinic = profile.clinic;
   return (
     <div className="grid max-w-3xl gap-4">
-      <Panel title={clinic?.name ?? "Independent practice"} description={clinic ? `Country: ${clinic.country}` : "You are not attached to a clinic."}>
+      <Panel
+        title={clinic?.name ?? t("inbox.settings.clinic.independent")}
+        description={clinic ? t("inbox.settings.clinic.country", { country: clinic.country }) : t("inbox.settings.clinic.notAttached")}
+      >
         <dl className="grid gap-px overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100 sm:grid-cols-3">
-          <Fact label="Your role" value={ROLE_LABELS[profile.clinicalRole]} />
-          <Fact label="Clinic admin" value={profile.isClinicAdmin ? "Yes" : "No"} />
-          <Fact label="Emergency line" value={clinic?.emergencyNumber ?? "Not configured"} tone={clinic?.emergencyNumber ? undefined : "warning"} />
+          <Fact label={t("inbox.settings.clinic.role")} value={t(ROLE_KEY[profile.clinicalRole])} />
+          <Fact label={t("inbox.settings.clinic.admin")} value={t(profile.isClinicAdmin ? "inbox.settings.clinic.yes" : "inbox.settings.clinic.no")} />
+          <Fact label={t("inbox.settings.clinic.emergencyLine")} value={clinic?.emergencyNumber ?? t("inbox.settings.clinic.notConfigured")} tone={clinic?.emergencyNumber ? undefined : "warning"} />
         </dl>
         <p className="mt-4 text-xs text-slate-500">
-          Alert thresholds and relapse signatures are configured per patient from the patient record.
+          {t("inbox.settings.clinic.thresholds")}
         </p>
       </Panel>
     </div>

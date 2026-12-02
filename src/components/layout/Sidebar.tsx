@@ -5,28 +5,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  AlertTriangle,
-  BarChart3,
-  Bell,
-  CalendarDays,
   ChevronRight,
-  HeartHandshake,
   ChevronsUpDown,
-  ClipboardCheck,
-  Inbox,
-  LayoutDashboard,
   LifeBuoy,
   LogOut,
-  NotebookPen,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  ShieldPlus,
-  TrendingUp,
-  UsersRound,
-  type LucideIcon,
 } from "lucide-react";
 import { SidebarClock } from "@/components/layout/SidebarClock";
+import { HIDDEN_BY_ROLE, NAV_GROUPS } from "@/components/layout/nav";
+import { useI18n } from "@/i18n/I18nProvider";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { logoutPsychologist } from "@/features/auth/actions/auth";
 import type { ClinicianRole, PsychologistProfile } from "@/lib/api/psychologist";
@@ -40,43 +29,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-
-type NavItem = { icon: LucideIcon; label: string; path: string; badgeKey?: "alerts" | "notifications" | "requests" };
-
-const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
-  {
-    label: "Workspace",
-    items: [
-      { icon: LayoutDashboard, label: "Overview", path: "/dashboard/overview" },
-      { icon: Inbox, label: "Requests", path: "/dashboard/requests", badgeKey: "requests" },
-      { icon: HeartHandshake, label: "Family access", path: "/dashboard/family" },
-      { icon: AlertTriangle, label: "Alerts", path: "/dashboard/alerts", badgeKey: "alerts" },
-      { icon: UsersRound, label: "Patients", path: "/dashboard/patients" },
-      { icon: CalendarDays, label: "Sessions", path: "/dashboard/sessions" },
-    ],
-  },
-  {
-    label: "Clinical records",
-    items: [
-      { icon: ClipboardCheck, label: "Assessments", path: "/dashboard/assessments" },
-      { icon: BarChart3, label: "Weekly reports", path: "/dashboard/reports" },
-      { icon: TrendingUp, label: "Monthly progress", path: "/dashboard/monthly" },
-      { icon: NotebookPen, label: "Notes", path: "/dashboard/notes" },
-    ],
-  },
-  {
-    label: "Practice",
-    items: [
-      { icon: ShieldPlus, label: "Coverage", path: "/dashboard/coverage" },
-      { icon: Bell, label: "Notifications", path: "/dashboard/notifications", badgeKey: "notifications" },
-    ],
-  },
-];
-
-const HIDDEN_BY_ROLE: Partial<Record<ClinicianRole, string[]>> = {
-  CARE_COORDINATOR: ["/dashboard/overview", "/dashboard/alerts", "/dashboard/patients", "/dashboard/assessments", "/dashboard/reports", "/dashboard/monthly", "/dashboard/notes"],
-  NURSE: ["/dashboard/assessments", "/dashboard/reports", "/dashboard/notes"],
-};
 
 export const ROLE_LABELS: Record<ClinicianRole, string> = {
   PSYCHIATRIST: "Psychiatrist",
@@ -104,6 +56,7 @@ interface SidebarProps {
 export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t, dir } = useI18n();
   const { collapsed: railCollapsed, toggle, closeMobile } = useSidebar();
   const [loggingOut, setLoggingOut] = useState(false);
   const collapsed = variant === "rail" && railCollapsed;
@@ -127,7 +80,7 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
     collapsed ? (
       <Tooltip key={key}>
         <TooltipTrigger asChild>{node}</TooltipTrigger>
-        <TooltipContent side="right" className="bg-slate-900 text-xs font-medium text-white">
+        <TooltipContent side={dir === "rtl" ? "left" : "right"} className="bg-slate-900 text-xs font-medium text-white">
           {label}
         </TooltipContent>
       </Tooltip>
@@ -140,9 +93,7 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
       "relative flex h-8 items-center gap-2.5 rounded-lg text-[13px] font-medium transition-colors",
       collapsed ? "mx-auto w-9 justify-center" : "px-2.5",
       active
-        ? variant === "rail"
-          ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200/80"
-          : "bg-slate-100 text-slate-900"
+        ? cn("synq-nav-active text-[#174766]", variant === "rail" ? "bg-white shadow-sm ring-1 ring-slate-200/80" : "bg-[#edf4f8]")
         : "text-slate-600 hover:bg-slate-200/50 hover:text-slate-900",
     );
 
@@ -154,7 +105,7 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
           <Link
             href="/dashboard/overview"
             onClick={closeMobile}
-            aria-label="Dashboard overview"
+            aria-label={t("nav.sidebar.home")}
             className={cn("flex min-w-0 items-center justify-center gap-2.5 rounded-lg p-1 transition-colors hover:bg-slate-200/50", !collapsed && "flex-1")}
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-transparent">
@@ -167,14 +118,14 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
                 priority
               />
             </span>
-            {!collapsed && <span className="shrink-0 text-sm font-semibold text-slate-900">SynQ</span>}
+            {!collapsed && <span className="shrink-0 text-base font-semibold tracking-tight text-[#174766]">Syn<span className="text-[#9a6c14]">Q</span></span>}
           </Link>
           {!collapsed && variant === "rail" && (
             <button
               type="button"
               onClick={toggle}
-              aria-label="Collapse sidebar"
-              className="ml-1 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
+              aria-label={t("nav.sidebar.collapse")}
+              className="ms-1 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-200/60 hover:text-slate-900"
             >
               <PanelLeftClose size={15} aria-hidden />
             </button>
@@ -182,12 +133,12 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 pb-3 pt-2" aria-label="Primary">
+        <nav className="flex-1 overflow-y-auto px-3 pb-3 pt-2" aria-label={t("nav.sidebar.primary")}>
           {collapsed &&
             withTooltip(
               "expand",
-              "Expand sidebar",
-              <button type="button" onClick={toggle} aria-label="Expand sidebar" className={cn(linkClass(false), "mb-3 cursor-pointer")}>
+              t("nav.sidebar.expand"),
+              <button type="button" onClick={toggle} aria-label={t("nav.sidebar.expand")} className={cn(linkClass(false), "mb-3 cursor-pointer")}>
                 <PanelLeftOpen size={16} aria-hidden />
               </button>,
             )}
@@ -195,11 +146,11 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
             const items = group.items.filter((item) => !hidden.includes(item.path));
             if (items.length === 0) return null;
             return (
-              <div key={group.label} className="mb-5 last:mb-0">
+              <div key={group.key} className="mb-5 last:mb-0">
                 {collapsed ? (
                   <div className="mx-auto mb-2 h-px w-5 bg-slate-200" aria-hidden />
                 ) : (
-                  <p className="mb-1 px-2.5 text-[11px] font-medium text-slate-500">{group.label}</p>
+                  <p className="mb-1 px-2.5 text-[11px] font-medium text-slate-500">{t(`nav.groups.${group.key}`)}</p>
                 )}
                 <ul className="space-y-0.5">
                   {items.map((item) => {
@@ -209,19 +160,19 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
                       <li key={item.path}>
                         {withTooltip(
                           item.path,
-                          badge ? `${item.label} · ${badge}` : item.label,
+                          badge ? `${t(`nav.items.${item.key}`)} · ${badge}` : t(`nav.items.${item.key}`),
                           <Link href={item.path} onClick={closeMobile} aria-current={active ? "page" : undefined} className={linkClass(active)}>
                             <span className="relative">
                               <item.icon size={16} strokeWidth={active ? 2.2 : 1.85} aria-hidden className={active ? "text-teal-700" : "text-slate-500"} />
                               {collapsed && badge > 0 && (
-                                <span aria-hidden className={cn("absolute -right-1 -top-1 h-2 w-2 rounded-full ring-2 ring-slate-50", item.badgeKey === "alerts" ? "bg-red-500" : item.badgeKey === "requests" ? "bg-amber-500" : "bg-teal-600")} />
+                                <span aria-hidden className={cn("absolute -end-1 -top-1 h-2 w-2 rounded-full ring-2 ring-slate-50", item.badgeKey === "alerts" ? "bg-red-500" : item.badgeKey === "requests" ? "bg-amber-500" : "bg-teal-600")} />
                               )}
                             </span>
-                            {!collapsed && <span className="truncate">{item.label}</span>}
+                            {!collapsed && <span className="truncate">{t(`nav.items.${item.key}`)}</span>}
                             {!collapsed && badge > 0 && (
                               <span
                                 className={cn(
-                                  "tabular ml-auto min-w-5 rounded-md px-1.5 text-center text-[11px] font-semibold leading-5",
+                                  "tabular ms-auto min-w-5 rounded-md px-1.5 text-center text-[11px] font-semibold leading-5",
                                   item.badgeKey === "alerts" ? "bg-red-500 text-white" : item.badgeKey === "requests" ? "bg-amber-500 text-white" : "bg-slate-200/80 text-slate-700",
                                 )}
                               >
@@ -254,59 +205,59 @@ export function Sidebar({ profile, counts, variant = "rail" }: SidebarProps) {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-400 opacity-60 motion-reduce:hidden" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-red-500" />
                 </span>
-                {counts.alerts} alert{counts.alerts === 1 ? "" : "s"} awaiting triage
+                {t("nav.sidebar.triageWaiting", { count: counts.alerts })}
               </p>
               <p className="mt-1 flex items-center gap-0.5 text-[11px] text-red-700/80">
-                Open triage queue <ChevronRight size={12} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
+                {t("nav.sidebar.openTriage")} <ChevronRight size={12} aria-hidden className="transition-transform group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
               </p>
             </Link>
           )}
 
           {withTooltip(
             "settings",
-            "Settings",
+            t("nav.items.settings"),
             <Link href="/dashboard/settings" onClick={closeMobile} aria-current={isActive("/dashboard/settings") ? "page" : undefined} className={linkClass(isActive("/dashboard/settings"))}>
               <Settings size={16} aria-hidden className={isActive("/dashboard/settings") ? "text-teal-700" : "text-slate-500"} />
-              {!collapsed && "Settings"}
+              {!collapsed && t("nav.items.settings")}
             </Link>,
           )}
 
           <DropdownMenu>
             <DropdownMenuTrigger
-              aria-label="Account menu"
+              aria-label={t("nav.sidebar.accountMenu")}
               className={cn(
-                "flex w-full cursor-pointer items-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-slate-200/50 data-[state=open]:bg-slate-200/50",
+                "flex w-full cursor-pointer items-center gap-2.5 rounded-xl p-1.5 text-start transition-colors hover:bg-slate-200/50 data-[state=open]:bg-slate-200/50",
                 collapsed ? "justify-center" : "border border-slate-200/80 bg-white shadow-sm",
               )}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-teal-600 to-teal-800 text-[11px] font-semibold text-white">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#1f5c85] to-[#3f7d66] text-[11px] font-semibold text-white">
                 {initialsOf(displayName)}
               </span>
               {!collapsed && (
                 <>
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate text-[13px] font-semibold text-slate-900">{displayName}</span>
-                    <span className="block truncate text-[11px] text-slate-500">{ROLE_LABELS[profile.role]}</span>
+                    <span className="block truncate text-[11px] text-slate-500">{t(`common.roles.${profile.role}`)}</span>
                   </span>
                   <ChevronsUpDown size={14} aria-hidden className="shrink-0 text-slate-400" />
                 </>
               )}
             </DropdownMenuTrigger>
-            <DropdownMenuContent side={collapsed ? "right" : "top"} align="start" className="w-64">
+            <DropdownMenuContent side={collapsed ? (dir === "rtl" ? "left" : "right") : "top"} align="start" className="w-64">
               <DropdownMenuLabel className="font-normal">
                 <p className="truncate text-sm font-semibold text-slate-900">{displayName}</p>
                 <p className="truncate text-xs text-slate-500">{profile.email}</p>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem className="cursor-pointer" onSelect={() => { closeMobile(); router.push("/dashboard/settings"); }}>
-                <Settings size={15} aria-hidden /> Profile & settings
+                <Settings size={15} aria-hidden /> {t("nav.sidebar.profileSettings")}
               </DropdownMenuItem>
               <DropdownMenuItem className="cursor-pointer" onSelect={() => { closeMobile(); router.push("/dashboard/coverage"); }}>
-                <LifeBuoy size={15} aria-hidden /> Coverage & support
+                <LifeBuoy size={15} aria-hidden /> {t("nav.sidebar.coverageSupport")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem className="cursor-pointer text-red-700 focus:text-red-700" disabled={loggingOut} onSelect={handleLogout}>
-                <LogOut size={15} aria-hidden /> {loggingOut ? "Signing out…" : "Sign out"}
+                <LogOut size={15} aria-hidden /> {loggingOut ? t("nav.sidebar.signingOut") : t("nav.sidebar.signOut")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

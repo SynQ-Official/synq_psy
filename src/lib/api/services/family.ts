@@ -25,6 +25,8 @@ export interface FamilyRequest {
   activatedAt: string | null;
   suspendedAt: string | null;
   revokedAt: string | null;
+  caregiverStrainShared: boolean;
+  caregiverStrain: { band: string; reasons: string[]; date: string; ruleVersion: string } | null;
 }
 
 export interface FamilyObservations {
@@ -35,6 +37,21 @@ export interface FamilyObservations {
   }>;
   journal: Array<{ id: string; title: string | null; content: string; createdAt: string; analysisStatus: string }>;
 }
+
+export interface FamilyClinicalReport {
+  from: string; to: string;
+  summary: {
+    adherence: { percent: number | null; daysReported: number };
+    crisis: { days: number; daysReported: number };
+    sosCount: number;
+    sleep: { averageHours: number | null; hoursDays: number; averageQuality: number | null; qualityDays: number };
+  };
+  series: { date: string; sleepHours: number | null; crisisIntensity: number | null; sosCount: number }[];
+  criticalEvents: { date: string; crisisIntensity: number | null; sos: { openedAt: string; durationSec: number | null; alerted: boolean }[]; notes: string[] }[];
+  caregiver: { shared: boolean; latest: { date: string; band: string } | null };
+}
+
+export interface SentResource { id: string; title: { en: string; ar: string }; sentAt: string }
 
 export interface ApproveFamilyInput {
   version: number;
@@ -63,4 +80,8 @@ export const familyApi = {
   setChildTrack: (childId: string, track: FamilyTrack, reason: string) =>
     apiClient<{ track: FamilyTrack; changed: boolean }>(`/v1/psychologist/patients/${childId}/track`, { method: "PUT", body: JSON.stringify({ track, reason }) }),
   familyObservations: (id: string) => apiClient<{ data: FamilyObservations }>(`${base}/${id}/observations`),
+  clinicalReport: (id: string, from: string, to: string) => apiClient<{ data: FamilyClinicalReport }>(`${base}/${id}/clinical-report${queryString({ from, to })}`),
+  sentResources: (id: string) => apiClient<{ data: SentResource[] }>(`${base}/${id}/resources`),
+  sendResource: (id: string, itemId: string) => apiClient<{ data: SentResource[] }>(`${base}/${id}/resources/${encodeURIComponent(itemId)}`, { method: "PUT" }),
+  removeResource: (id: string, itemId: string) => apiClient<{ data: SentResource[] }>(`${base}/${id}/resources/${encodeURIComponent(itemId)}`, { method: "DELETE" }),
 };

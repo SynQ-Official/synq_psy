@@ -4,6 +4,7 @@ import { forwardRef, useId, useState, type ReactNode } from "react";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Input, type InputProps } from "@/components/ui/input";
+import { useI18n } from "@/i18n/I18nProvider";
 import { cn } from "@/lib/utils";
 
 interface AuthFieldProps extends Omit<InputProps, "id"> {
@@ -19,6 +20,7 @@ interface AuthFieldProps extends Omit<InputProps, "id"> {
 export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(
   ({ label, error, hint, optional, revealable, labelAside, type, className, ...props }, ref) => {
     const id = useId();
+    const { t } = useI18n();
     const [revealed, setRevealed] = useState(false);
     const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
 
@@ -27,7 +29,7 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(
         <div className="flex items-baseline justify-between gap-2">
           <label htmlFor={id} className="text-[13px] font-medium text-slate-900">
             {label}
-            {optional && <span className="ml-1 font-normal text-slate-500">(optional)</span>}
+            {optional && <span className="ms-1 font-normal text-slate-500">{t("auth.field.optional")}</span>}
           </label>
           {labelAside}
         </div>
@@ -43,7 +45,7 @@ export const AuthField = forwardRef<HTMLInputElement, AuthFieldProps>(
               <button
                 type="button"
                 onClick={() => setRevealed((value) => !value)}
-                aria-label={revealed ? "Hide password" : "Show password"}
+                aria-label={revealed ? t("auth.field.hidePassword") : t("auth.field.showPassword")}
                 aria-pressed={revealed}
                 className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
               >

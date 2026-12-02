@@ -4,29 +4,22 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import { formatDistanceToNowStrict } from "date-fns";
+import { DATE_LOCALES } from "@/i18n/format";
 import {
-  AlertTriangle,
-  BarChart3,
-  Bell,
-  CalendarDays,
-  ClipboardCheck,
   CornerDownLeft,
-  LayoutDashboard,
   Loader2,
   LogOut,
-  NotebookPen,
   Search,
   Settings,
-  ShieldPlus,
   UserRound,
-  UsersRound,
-  type LucideIcon,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { logoutPsychologist } from "@/features/auth/actions/auth";
 import { searchPatientsServer } from "@/features/patients/actions/patients";
 import type { ClinicianRole, PaginatedResponse, PatientListItem } from "@/lib/api/psychologist";
 import { unwrapped } from "@/lib/api/action-result";
+import { HIDDEN_BY_ROLE, NAV_GROUPS, SETTINGS_ITEM } from "@/components/layout/nav";
+import { useI18n } from "@/i18n/I18nProvider";
 
 const itemClass =
   "flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-slate-900 outline-none data-[selected=true]:bg-slate-100 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-slate-500";
@@ -56,48 +49,9 @@ export function useCommandPaletteShortcut(onOpen: () => void) {
   }, [onOpen]);
 }
 
-type NavItem = { icon: LucideIcon; label: string; path: string };
-
-/** Mirrors the sidebar navigation so the palette only suggests reachable pages. */
-const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
-  {
-    label: "Workspace",
-    items: [
-      { icon: LayoutDashboard, label: "Overview", path: "/dashboard/overview" },
-      { icon: AlertTriangle, label: "Alerts", path: "/dashboard/alerts" },
-      { icon: UsersRound, label: "Patients", path: "/dashboard/patients" },
-      { icon: CalendarDays, label: "Sessions", path: "/dashboard/sessions" },
-    ],
-  },
-  {
-    label: "Clinical records",
-    items: [
-      { icon: ClipboardCheck, label: "Assessments", path: "/dashboard/assessments" },
-      { icon: BarChart3, label: "Weekly reports", path: "/dashboard/reports" },
-      { icon: NotebookPen, label: "Notes", path: "/dashboard/notes" },
-    ],
-  },
-  {
-    label: "Practice",
-    items: [
-      { icon: ShieldPlus, label: "Coverage", path: "/dashboard/coverage" },
-      { icon: Bell, label: "Notifications", path: "/dashboard/notifications" },
-      { icon: Settings, label: "Settings", path: "/dashboard/settings" },
-    ],
-  },
-];
-
-const HIDDEN_BY_ROLE: Partial<Record<ClinicianRole, string[]>> = {
-  CARE_COORDINATOR: [
-    "/dashboard/overview",
-    "/dashboard/alerts",
-    "/dashboard/patients",
-    "/dashboard/assessments",
-    "/dashboard/reports",
-    "/dashboard/notes",
-  ],
-  NURSE: ["/dashboard/assessments", "/dashboard/reports", "/dashboard/notes"],
-};
+// Same pages as the sidebar, plus Settings (sidebar footer).
+const KNOWN_STATUSES: readonly string[] = ["ACTIVE", "INACTIVE", "SUSPENDED", "BLOCKED"];
+const NAV = [...NAV_GROUPS, { key: "account" as const, items: [SETTINGS_ITEM] }];
 
 function fullNameOf(patient: PatientListItem) {
   return `${patient.firstName}${patient.lastName ? ` ${patient.lastName}` : ""}`;
@@ -117,6 +71,7 @@ export function CommandPalette({
   role: ClinicianRole;
 }) {
   const router = useRouter();
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PaginatedResponse<PatientListItem> | null>(null);
   const [searchedTerm, setSearchedTerm] = useState("");
@@ -162,8 +117,8 @@ export function CommandPalette({
 
   const hidden = HIDDEN_BY_ROLE[role] ?? [];
   const needle = query.trim().toLowerCase();
-  const pages = NAV_GROUPS.flatMap((g) =>
-    g.items.filter((item) => !hidden.includes(item.path)).map((item) => ({ ...item, group: g.label })),
+  const pages = NAV.flatMap((g) =>
+    g.items.filter((item) => !hidden.includes(item.path)).map((item) => ({ ...item, label: t(`nav.items.${item.key}`), group: t(`nav.groups.${g.key}`) })),
   ).filter(
     (item) => !needle || item.label.toLowerCase().includes(needle) || item.group.toLowerCase().includes(needle),
   );
@@ -173,34 +128,30 @@ export function CommandPalette({
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())}>
       <DialogContent className="top-[18%] max-w-xl translate-y-0 gap-0 overflow-hidden p-0 [&>button:last-child]:hidden">
-        <DialogTitle className="sr-only">Command palette</DialogTitle>
-        <DialogDescription className="sr-only">Search patients or jump to a page. Use the arrow keys to move and Enter to open.</DialogDescription>
+        <DialogTitle className="sr-only">{t("shell.palette.title")}</DialogTitle>
+        <DialogDescription className="sr-only">{t("shell.palette.description")}</DialogDescription>
         <Command shouldFilter={false} loop className="flex flex-col">
           <div className="flex items-center gap-2.5 border-b border-slate-100 px-4">
             <Search size={16} aria-hidden className="shrink-0 text-slate-400" />
             <Command.Input
               value={query}
               onValueChange={setQuery}
-              placeholder={
-                role !== "CARE_COORDINATOR"
-                  ? "Jump to a page or search patients by name / code…"
-                  : "Jump to a page…"
-              }
+              placeholder={role !== "CARE_COORDINATOR" ? t("shell.palette.placeholderFull") : t("shell.palette.placeholderPages")}
               className="h-12 flex-1 bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
             />
-            {searching && <Loader2 size={16} aria-label="Searching" className="animate-spin text-slate-400" />}
+            {searching && <Loader2 size={16} aria-label={t("shell.palette.searching")}className="animate-spin text-slate-400" />}
             <kbd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[10px] font-medium text-slate-500">
               ESC
             </kbd>
           </div>
           <Command.List className="max-h-[min(60vh,420px)] overflow-y-auto py-1">
             <Command.Empty className="px-4 py-10 text-center text-[13px] text-slate-500">
-              {canSearchPatients && searching ? "Searching patients…" : "No matching pages or patients."}
+              {canSearchPatients && searching ? t("shell.palette.searchingPatients") : t("shell.palette.empty")}
             </Command.Empty>
 
             {canSearchPatients && (results?.data.length ?? 0) > 0 && (
               <Command.Group
-                heading={`Patients · ${total} match${total === 1 ? "" : "es"}`}
+                heading={t("shell.palette.patientsHeading", { count: total })}
                 className={groupClass}
               >
                 {results?.data.map((patient) => (
@@ -213,12 +164,12 @@ export function CommandPalette({
                     <UserRound />
                     <span className="min-w-0 flex-1">
                       <span className="tabular font-medium">{patient.patientCode}</span>
-                      <span className="ml-2 truncate text-slate-500">{fullNameOf(patient)}</span>
+                      <span className="ms-2 truncate text-slate-500">{fullNameOf(patient)}</span>
                     </span>
                     <span className="hidden text-xs text-slate-400 sm:inline">
                       {patient.lastActivityAt
-                        ? formatDistanceToNowStrict(new Date(patient.lastActivityAt), { addSuffix: true })
-                        : patient.status.charAt(0) + patient.status.slice(1).toLowerCase()}
+                        ? formatDistanceToNowStrict(new Date(patient.lastActivityAt), { addSuffix: true, locale: DATE_LOCALES[locale] })
+                        : KNOWN_STATUSES.includes(patient.status) ? t(`shell.patientStatus.${patient.status}`) : patient.status}
                     </span>
                   </Command.Item>
                 ))}
@@ -229,14 +180,14 @@ export function CommandPalette({
                     className={itemClass}
                   >
                     <Search />
-                    <span className="font-medium text-teal-700">See all {total} results in Patients</span>
+                    <span className="font-medium text-teal-700">{t("shell.palette.seeAll", { count: total })}</span>
                   </Command.Item>
                 )}
               </Command.Group>
             )}
 
             {pages.length > 0 && (
-              <Command.Group heading="Pages" className={groupClass}>
+              <Command.Group heading={t("shell.palette.pages")} className={groupClass}>
                 {pages.map((item) => (
                   <Command.Item
                     key={item.path}
@@ -253,12 +204,12 @@ export function CommandPalette({
             )}
 
             {!needle && (
-              <Command.Group heading="Account" className={groupClass}>
+              <Command.Group heading={t("shell.palette.account")} className={groupClass}>
                 <Command.Item value="settings" onSelect={() => go("/dashboard/settings")} className={itemClass}>
-                  <Settings /> Profile & settings
+                  <Settings /> {t("nav.sidebar.profileSettings")}
                 </Command.Item>
                 <Command.Item value="sign-out" onSelect={() => void signOut()} className={itemClass}>
-                  <LogOut /> Sign out
+                  <LogOut /> {t("nav.sidebar.signOut")}
                 </Command.Item>
               </Command.Group>
             )}
@@ -266,16 +217,16 @@ export function CommandPalette({
           <div className="flex items-center gap-4 border-t border-slate-100 bg-slate-50/80 px-4 py-2 text-[11px] text-slate-500">
             <span className="flex items-center gap-1">
               <kbd className="rounded border border-slate-200 bg-white px-1 font-sans">↑</kbd>
-              <kbd className="rounded border border-slate-200 bg-white px-1 font-sans">↓</kbd> navigate
+              <kbd className="rounded border border-slate-200 bg-white px-1 font-sans">↓</kbd> {t("shell.palette.navigate")}
             </span>
             <span className="flex items-center gap-1">
               <kbd className="rounded border border-slate-200 bg-white px-1 font-sans">
                 <CornerDownLeft size={10} aria-hidden className="inline" />
               </kbd>
-              open
+              {t("shell.palette.open")}
             </span>
             {role !== "CARE_COORDINATOR" && (
-              <span className="ml-auto hidden sm:inline">Type 2+ characters to search patients</span>
+              <span className="ms-auto hidden sm:inline">{t("shell.palette.typeHint")}</span>
             )}
           </div>
         </Command>

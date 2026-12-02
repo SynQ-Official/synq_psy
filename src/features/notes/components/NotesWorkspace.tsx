@@ -8,8 +8,11 @@ import type { NotesOverview, PatientRef } from "@/lib/api/psychologist";
 import { DashboardPageHeader } from "@/components/layout/DashboardUI";
 import { KpiCell, KpiGrid, Panel, Segmented } from "@/components/layout/Kpi";
 import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
-import { PatientAvatar } from "@/features/dashboard/components/overview/PracticeOverview";
+import { PatientAvatar } from "@/features/dashboard/components/overview/PatientAvatar";
 import { bucketByDay, windowDelta } from "@/features/dashboard/lib/metrics";
+import type { Locale } from "@/i18n/config";
+import { DATE_LOCALES } from "@/i18n/format";
+import { useI18n } from "@/i18n/I18nProvider";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 
@@ -18,8 +21,12 @@ type Coverage = "gaps" | "all";
 const fullName = (patient: PatientRef) => `${patient.firstName}${patient.lastName ? ` ${patient.lastName}` : ""}`;
 const notesHref = (patientId: string) => `/dashboard/patients/${patientId}?tab=notes`;
 const STALE_DAYS = 30;
+const FEED_LIMIT = 30;
+const STAMP_PATTERN: Record<Locale, string> = { en: "MMM d, yyyy · HH:mm", fr: "d MMM yyyy · HH:mm" };
 
 export function NotesWorkspace({ overview }: { overview: NotesOverview }) {
+  const { t, locale } = useI18n();
+  const dateLocale = DATE_LOCALES[locale];
   const now = useNow();
   const [query, setQuery] = useState("");
   const [coverage, setCoverage] = useState<Coverage>("gaps");
@@ -53,7 +60,7 @@ export function NotesWorkspace({ overview }: { overview: NotesOverview }) {
     const items = needle
       ? feed.filter(({ note, patient }) => `${note.title ?? ""} ${note.content} ${fullName(patient)} ${patient.patientCode}`.toLowerCase().includes(needle))
       : feed;
-    return items.slice(0, 30);
+    return items.slice(0, FEED_LIMIT);
   }, [feed, query]);
 
   const coverageRows = useMemo(
@@ -66,39 +73,48 @@ export function NotesWorkspace({ overview }: { overview: NotesOverview }) {
 
   return (
     <div className="space-y-6">
-      <DashboardPageHeader eyebrow="Clinical records" title="Clinical notes" description="Private notes across your caseload. Notes are written and edited inside each patient record." />
+      <DashboardPageHeader eyebrow={t("progress.shared.eyebrow")} title={t("progress.notes.title")} description={t("progress.notes.description")} />
 
       {truncated && (
         <p role="status" className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
           <AlertTriangle size={14} aria-hidden className="shrink-0" />
-          Search and the weekly figures cover your {overview.notes.length} most recent notes (of {totalNotes}). Open a patient record to search older notes.
+          {t("progress.notes.truncated", { shown: overview.notes.length, total: totalNotes })}
         </p>
       )}
 
       <KpiGrid>
-        <KpiCell label="Notes on file" value={stats.total} hint={`Across ${overview.patients.length} patients`} spark={stats.spark} />
-        <KpiCell label="Written this week" value={stats.week.current} delta={{ pct: stats.week.pct, goodWhen: "up", caption: "vs last week" }} />
-        <KpiCell label="Patients documented" value={stats.documented} unit={`/ ${overview.patients.length}`} hint="At least one note" />
-        <KpiCell label="Documentation gaps" value={stats.gaps} tone={stats.gaps > 0 ? "warning" : undefined} hint={`Active, no note in ${STALE_DAYS} days`} />
+        <KpiCell label={t("progress.notes.kpi.onFile")} value={stats.total} hint={t("progress.notes.kpi.acrossPatients", { count: overview.patients.length })} spark={stats.spark} />
+        <KpiCell
+          label={t("progress.notes.kpi.week")}
+          value={stats.week.current}
+          delta={{ pct: stats.week.pct, goodWhen: "up", caption: t("progress.notes.kpi.vsLastWeek") }}
+        />
+        <KpiCell label={t("progress.notes.kpi.documented")} value={stats.documented} unit={`/ ${overview.patients.length}`} hint={t("progress.notes.kpi.documentedHint")} />
+        <KpiCell
+          label={t("progress.notes.kpi.gaps")}
+          value={stats.gaps}
+          tone={stats.gaps > 0 ? "warning" : undefined}
+          hint={t("progress.notes.kpi.gapsHint", { days: STALE_DAYS })}
+        />
       </KpiGrid>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <Panel
-          title="Recent notes"
-          description={query ? `${visibleFeed.length} matching` : "Latest 30 across your caseload"}
+          title={t("progress.notes.feed.title")}
+          description={query ? t("progress.notes.feed.matching", { count: visibleFeed.length }) : t("progress.notes.feed.latest", { count: FEED_LIMIT })}
           flush
           action={
             <div className="relative w-56">
-              <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search notes" aria-label="Search notes" className="input-ui h-8 rounded-lg pl-8 text-[13px]" />
+              <Search size={14} aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("progress.notes.feed.search")} aria-label={t("progress.notes.feed.search")} className="input-ui h-8 rounded-lg ps-8 text-[13px]" />
             </div>
           }
         >
           {visibleFeed.length === 0 ? (
             <div className="px-5 pb-5">
               <ChartEmpty
-                title={query ? "No notes match your search" : "No clinical notes yet"}
-                hint={query ? "Try a patient name, code or keyword." : "Open a patient record to write the first note."}
+                title={query ? t("progress.notes.feed.noMatch") : t("progress.notes.feed.empty")}
+                hint={query ? t("progress.notes.feed.noMatchHint") : t("progress.notes.feed.emptyHint")}
               />
             </div>
           ) : (
@@ -109,9 +125,14 @@ export function NotesWorkspace({ overview }: { overview: NotesOverview }) {
                     <PatientAvatar name={fullName(patient)} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
-                        <p className="truncate text-[13px] font-semibold text-slate-900 group-hover:text-teal-700">{note.title ?? "Untitled note"}</p>
-                        <time suppressHydrationWarning dateTime={note.createdAt} title={format(new Date(note.createdAt), "MMM d, yyyy · HH:mm")} className="shrink-0 text-[11px] text-slate-500">
-                          {formatDistanceToNowStrict(new Date(note.createdAt), { addSuffix: true })}
+                        <p className="truncate text-[13px] font-semibold text-slate-900 group-hover:text-teal-700">{note.title ?? t("progress.shared.untitled")}</p>
+                        <time
+                          suppressHydrationWarning
+                          dateTime={note.createdAt}
+                          title={format(new Date(note.createdAt), STAMP_PATTERN[locale], { locale: dateLocale })}
+                          className="shrink-0 text-[11px] text-slate-500"
+                        >
+                          {formatDistanceToNowStrict(new Date(note.createdAt), { addSuffix: true, locale: dateLocale })}
                         </time>
                       </div>
                       <p className="text-xs text-slate-500">
@@ -127,24 +148,24 @@ export function NotesWorkspace({ overview }: { overview: NotesOverview }) {
         </Panel>
 
         <Panel
-          title="Documentation coverage"
-          description="Oldest documentation first"
+          title={t("progress.notes.coverage.title")}
+          description={t("progress.notes.coverage.description")}
           flush
           action={
             <Segmented
-              label="Coverage filter"
+              label={t("progress.notes.coverage.filterLabel")}
               value={coverage}
               onChange={setCoverage}
               options={[
-                { value: "gaps", label: "Gaps", count: stats.gaps },
-                { value: "all", label: "All" },
+                { value: "gaps", label: t("progress.notes.coverage.gaps"), count: stats.gaps },
+                { value: "all", label: t("progress.shared.all") },
               ]}
             />
           }
         >
           {coverageRows.length === 0 ? (
             <div className="px-5 pb-5">
-              <ChartEmpty title="No documentation gaps" hint={`Every active patient has a note from the last ${STALE_DAYS} days.`} />
+              <ChartEmpty title={t("progress.notes.coverage.empty")} hint={t("progress.notes.coverage.emptyHint", { days: STALE_DAYS })} />
             </div>
           ) : (
             <ul className="max-h-[640px] divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">
@@ -155,12 +176,14 @@ export function NotesWorkspace({ overview }: { overview: NotesOverview }) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-medium text-slate-900 group-hover:text-teal-700">{fullName(patient)}</span>
                       <span className={cn("block text-xs", gap ? "text-amber-700" : "text-slate-500")}>
-                        {last ? `Last note ${formatDistanceToNowStrict(new Date(last), { addSuffix: true })}` : "No notes yet"}
-                        <span className="text-slate-400"> · {count} total</span>
+                        {last
+                          ? t("progress.notes.coverage.lastNote", { when: formatDistanceToNowStrict(new Date(last), { addSuffix: true, locale: dateLocale }) })
+                          : t("progress.notes.coverage.noNotesYet")}
+                        <span className="text-slate-400"> · {t("progress.notes.coverage.total", { count })}</span>
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-600 transition-colors group-hover:bg-white group-hover:text-slate-900 group-hover:shadow-sm group-hover:ring-1 group-hover:ring-slate-200">
-                      <FilePlus2 size={13} aria-hidden /> Write
+                      <FilePlus2 size={13} aria-hidden /> {t("progress.notes.coverage.write")}
                     </span>
                     <ChevronRight size={14} aria-hidden className="shrink-0 text-slate-300" />
                   </Link>

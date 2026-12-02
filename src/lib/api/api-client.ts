@@ -1,8 +1,8 @@
 import { cookies } from "next/headers";
-import { API_BASE, TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/api/config";
+import { API_BASE, LEGACY_TOKEN_COOKIE, LICENSE_REVIEW_COOKIE, TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "@/lib/api/config";
 import { ApiError } from "@/lib/api/errors";
 import { fetchWithTimeout, type FetchOptions } from "@/lib/api/http";
-import { ACCESS_COOKIE_OPTIONS, REFRESH_COOKIE_OPTIONS, refreshSession } from "@/lib/api/refresh";
+import { ACCESS_COOKIE_OPTIONS, LICENSE_REVIEW_COOKIE_OPTIONS, REFRESH_COOKIE_OPTIONS, refreshSession } from "@/lib/api/refresh";
 
 interface BackendResponse<T> {
   success: boolean;
@@ -23,7 +23,8 @@ interface BackendErrorResponse {
 type Body = { empty: true } | { empty: false; payload: unknown };
 
 async function getAccessToken(): Promise<string | undefined> {
-  return (await cookies()).get(TOKEN_COOKIE)?.value;
+  const store = await cookies();
+  return store.get(TOKEN_COOKIE)?.value ?? store.get(LEGACY_TOKEN_COOKIE)?.value;
 }
 
 function isWrappedResponse<T>(value: unknown): value is BackendResponse<T> {
@@ -58,6 +59,7 @@ async function readBody(res: Response): Promise<Body> {
 export async function setAuthCookies(accessToken: string, refreshToken?: string) {
   const store = await cookies();
   store.set(TOKEN_COOKIE, accessToken, ACCESS_COOKIE_OPTIONS);
+  store.delete(LEGACY_TOKEN_COOKIE);
   if (refreshToken) store.set(REFRESH_TOKEN_COOKIE, refreshToken, REFRESH_COOKIE_OPTIONS);
 }
 
@@ -68,6 +70,7 @@ export async function getRefreshToken(): Promise<string | undefined> {
 export async function clearAuthCookies() {
   const store = await cookies();
   store.delete(TOKEN_COOKIE);
+  store.delete(LEGACY_TOKEN_COOKIE);
   store.delete(REFRESH_TOKEN_COOKIE);
 }
 
@@ -128,4 +131,27 @@ export async function apiClient<T>(endpoint: string, options: FetchOptions = {})
     return payload.data;
   }
   return payload as T;
+}
+
+/** Stores the licence-review token after a LICENSE_REJECTED sign-in. Server actions only. */
+export async function setLicenseReviewCookie(licenseToken: string) {
+  (await cookies()).set(LICENSE_REVIEW_COOKIE, licenseToken, LICENSE_REVIEW_COOKIE_OPTIONS);
+}
+
+export async function getLicenseReviewToken(): Promise<string | undefined> {
+  return (await cookies()).get(LICENSE_REVIEW_COOKIE)?.value;
+}
+
+export async function clearLicenseReviewCookie() {
+  // Delete must match the path it was set with, or the browser keeps the cookie.
+  (await cookies()).delete({ name: LICENSE_REVIEW_COOKIE, path: LICENSE_REVIEW_COOKIE_OPTIONS.path });
+}
+
+/** Best-effort clear for render paths, where the cookie store is read-only: an expired token is harmless and expires on its own. */
+export async function dropLicenseReviewCookie() {
+  try {
+    await clearLicenseReviewCookie();
+  } catch {
+    // read-only cookie store (Server Component render)
+  }
 }

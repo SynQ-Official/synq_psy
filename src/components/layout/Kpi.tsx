@@ -4,6 +4,8 @@ import { useId, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowRight, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { LOCALE_META } from "@/i18n/config";
+import { useI18n } from "@/i18n/I18nProvider";
 
 /* ---------- Sparkline (pure SVG: crisp, zero layout cost) ---------- */
 
@@ -35,8 +37,9 @@ export function Sparkline({ values, color = "var(--chart-1)", className }: { val
 export type Delta = { pct: number | null; goodWhen?: "up" | "down"; caption?: string };
 
 export function DeltaBadge({ pct, goodWhen = "up", caption }: Delta) {
+  const { t, locale } = useI18n();
   if (pct === null) {
-    return <span className="text-xs text-slate-500">New {caption ? `· ${caption}` : ""}</span>;
+    return <span className="text-xs text-slate-500">{caption ? t("common.delta.newWith", { caption }) : t("common.delta.new")}</span>;
   }
   const flat = Math.abs(pct) < 0.5;
   const up = pct > 0;
@@ -51,7 +54,7 @@ export function DeltaBadge({ pct, goodWhen = "up", caption }: Delta) {
         )}
       >
         <Icon size={12} aria-hidden />
-        {flat ? "0%" : `${Math.abs(pct).toFixed(Math.abs(pct) < 10 ? 1 : 0)}%`}
+        {new Intl.NumberFormat(LOCALE_META[locale].bcp47, { style: "percent", maximumFractionDigits: !flat && Math.abs(pct) < 10 ? 1 : 0 }).format(flat ? 0 : Math.abs(pct) / 100)}
       </span>
       {caption}
     </span>
@@ -104,7 +107,7 @@ export function KpiCell({
         <div className="min-w-0">
           <p className="tabular text-[1.75rem] font-semibold leading-none tracking-tight text-slate-900">
             {value}
-            {unit && <span className="ml-1 text-base font-medium text-slate-500">{unit}</span>}
+            {unit && <span className="ms-1 text-base font-medium text-slate-500">{unit}</span>}
           </p>
           <div className="mt-2.5 min-h-5">{delta ? <DeltaBadge {...delta} /> : hint ? <p className="text-xs text-slate-500">{hint}</p> : null}</div>
         </div>
@@ -112,7 +115,7 @@ export function KpiCell({
       </div>
     </>
   );
-  const className = "group relative block bg-white p-5 transition-colors";
+  const className = "synq-kpi group relative block bg-white p-5 transition-colors";
   return href ? (
     <Link href={href} className={cn(className, "hover:bg-slate-50/70")}>
       {body}
@@ -173,7 +176,7 @@ export function RatioBar({ segments, className }: { segments: Array<{ label: str
         {total > 0 &&
           segments
             .filter((segment) => segment.value > 0)
-            .map((segment) => <span key={segment.label} className="h-full first:rounded-l-full last:rounded-r-full" style={{ width: `${(segment.value / total) * 100}%`, background: segment.color }} />)}
+            .map((segment) => <span key={segment.label} className="h-full first:rounded-s-full last:rounded-e-full" style={{ width: `${(segment.value / total) * 100}%`, background: segment.color }} />)}
       </div>
       <dl className={cn("mt-3 grid gap-x-2 gap-y-3", legendCols)}>
         {segments.map((segment) => (
@@ -184,7 +187,7 @@ export function RatioBar({ segments, className }: { segments: Array<{ label: str
             </dt>
             <dd className="tabular mt-0.5 text-sm font-semibold text-slate-900">
               {segment.value}
-              <span className="ml-1 text-xs font-normal text-slate-500">{total ? Math.round((segment.value / total) * 100) : 0}%</span>
+              <span className="ms-1 text-xs font-normal text-slate-500">{total ? Math.round((segment.value / total) * 100) : 0}%</span>
             </dd>
           </div>
         ))}
@@ -214,7 +217,7 @@ export function Panel({
   flush?: boolean;
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col rounded-2xl border border-slate-200/80 bg-white shadow-sm", className)}>
+    <section className={cn("synq-panel flex min-w-0 flex-col rounded-2xl shadow-sm", className)}>
       <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-4">
         <div className="min-w-0">
           <h2 className="text-[15px] font-semibold tracking-tight text-slate-900">{title}</h2>

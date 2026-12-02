@@ -9,6 +9,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/features/dashboard/components/Header";
 import type { PsychologistNotification, PsychologistProfile } from "@/lib/api/psychologist";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/i18n/I18nProvider";
 
 interface SidebarClientProps {
   children: React.ReactNode;
@@ -23,6 +24,8 @@ export function SidebarClient({ children, profile, notifications, unreadCount, o
   const { collapsed, mobileOpen, closeMobile } = useSidebar();
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
+  const { t, dir } = useI18n();
+  const offscreen = dir === "rtl" ? "100%" : "-100%"; // the drawer slides in from the reading-start edge
   const scrollRef = useRef<HTMLDivElement>(null);
   const counts = { alerts: openAlertCount, notifications: unreadCount, requests: requestCount };
 
@@ -44,12 +47,12 @@ export function SidebarClient({ children, profile, notifications, unreadCount, o
   }, [mobileOpen, closeMobile]);
 
   return (
-    <div className="min-h-dvh bg-[#f4f5f7] md:fixed md:inset-0 md:h-auto md:min-h-0 md:overflow-hidden">
+    <div className="min-h-dvh bg-[var(--canvas)] md:fixed md:inset-0 md:h-auto md:min-h-0 md:overflow-hidden">
       {/* Desktop rail — sits on the app canvas, no border */}
       <aside
-        aria-label="Primary navigation"
+        aria-label={t("nav.sidebar.primary")}
         className={cn(
-          "fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-200 ease-out md:block",
+          "fixed inset-y-0 start-0 z-40 hidden transition-[width] duration-200 ease-out md:block",
           collapsed ? "w-[var(--sidebar-w-collapsed)]" : "w-[var(--sidebar-w)]",
         )}
       >
@@ -74,12 +77,12 @@ export function SidebarClient({ children, profile, notifications, unreadCount, o
               key="drawer"
               role="dialog"
               aria-modal="true"
-              aria-label="Navigation"
-              initial={reduceMotion ? { opacity: 0 } : { x: "-100%" }}
+              aria-label={t("nav.sidebar.drawer")}
+              initial={reduceMotion ? { opacity: 0 } : { x: offscreen }}
               animate={reduceMotion ? { opacity: 1 } : { x: 0 }}
-              exit={reduceMotion ? { opacity: 0 } : { x: "-100%" }}
+              exit={reduceMotion ? { opacity: 0 } : { x: offscreen }}
               transition={{ type: "tween", duration: 0.22, ease: "easeOut" }}
-              className="fixed inset-y-0 left-0 z-50 w-[min(var(--sidebar-w),85vw)] bg-white shadow-xl md:hidden"
+              className="fixed inset-y-0 start-0 z-50 w-[min(var(--sidebar-w),85vw)] bg-white shadow-xl md:hidden"
             >
               <Sidebar profile={profile} counts={counts} variant="drawer" />
             </motion.aside>
@@ -90,8 +93,8 @@ export function SidebarClient({ children, profile, notifications, unreadCount, o
       {/* Inset content panel */}
       <div
         className={cn(
-          "transition-[padding] duration-200 ease-out md:h-dvh md:py-2 md:pr-2",
-          collapsed ? "md:pl-[var(--sidebar-w-collapsed)]" : "md:pl-[var(--sidebar-w)]",
+          "transition-[padding] duration-200 ease-out md:h-dvh md:py-2 md:pe-2",
+          collapsed ? "md:ps-[var(--sidebar-w-collapsed)]" : "md:ps-[var(--sidebar-w)]",
         )}
       >
         <div
@@ -102,8 +105,8 @@ export function SidebarClient({ children, profile, notifications, unreadCount, o
           {profile.clinic?.emergencyNumber && (
             <div className="flex items-center justify-center gap-2 border-b border-amber-200/70 bg-amber-50/70 px-4 py-1.5 text-center text-xs text-amber-900">
               <Phone size={12} aria-hidden className="shrink-0" />
-              Messaging is not monitored outside sessions. Emergencies:
-              <a href={`tel:${profile.clinic.emergencyNumber}`} className="font-semibold underline underline-offset-2">
+              {t("nav.sidebar.emergencyNotice")}
+              <a href={`tel:${profile.clinic.emergencyNumber}`} dir="ltr" className="font-semibold underline underline-offset-2">
                 {profile.clinic.emergencyNumber}
               </a>
             </div>

@@ -3,8 +3,10 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useI18n } from "@/i18n/I18nProvider";
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const { t } = useI18n();
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -31,18 +33,16 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
 
         {/* Error Code */}
         <h1 className="text-6xl font-bold tracking-tight text-[--danger]">
-          {isForbidden ? "403" : "Error"}
+          {isForbidden ? "403" : t("shell.error.code")}
         </h1>
 
         {/* Message */}
         <div className="space-y-2">
           <h2 className="text-xl font-semibold text-[--foreground]">
-            {isForbidden ? "Access Forbidden" : "Something Went Wrong"}
+            {isForbidden ? t("shell.error.forbiddenTitle") : t("shell.error.title")}
           </h2>
           <p className="text-sm text-[--foreground-muted]">
-            {isForbidden 
-              ? "You do not have permission to access this page." 
-              : "An unexpected error occurred. Please try again later."}
+            {isForbidden ? t("shell.error.forbiddenBody") : t("shell.error.body")}
           </p>
         </div>
 
@@ -52,13 +52,13 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
             onClick={() => reset()}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[--brand] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[--brand-strong]"
           >
-            Try Again
+            {t("shell.error.tryAgain")}
           </button>
           <Link
             href="/"
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-[--border] bg-[--surface] px-5 py-3 text-sm font-semibold text-[--foreground] transition hover:bg-[--surface-secondary]"
           >
-            Go to Home
+            {t("shell.error.toHome")}
           </Link>
         </div>
       </div>

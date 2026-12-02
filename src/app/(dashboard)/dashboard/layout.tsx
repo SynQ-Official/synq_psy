@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/api/errors";
 import { psychologistApi, type PsychologistNotification, type PsychologistProfile } from "@/lib/api/psychologist";
 import { SidebarProvider } from "@/providers/SidebarProvider";
 import { SidebarClient } from "@/components/layout/SidebarClient";
+import { LiveEvents } from "@/components/layout/LiveEvents";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +47,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
 
   return (
     <SidebarProvider>
+      <LiveEvents />
       <SidebarClient
         profile={profile}
         notifications={notifications}

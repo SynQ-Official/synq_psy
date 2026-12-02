@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.unstubAllGlobals();
   jar.clear();
   // the refresh de-duplication is keyed by refresh token: a fresh one per test keeps tests independent
-  jar.set("vitamind_token", "access-old");
+  jar.set("synq_token", "access-old");
   jar.set("psychologist_refresh_token", `refresh-${++tokenSeq}`);
 });
 
@@ -117,8 +117,35 @@ describe("apiClient — session refresh", () => {
     });
     await expect(apiClient("/v1/psychologist/me", { method: "PATCH", body: "{}" })).resolves.toEqual({ id: "p1" });
     expect(calls.map((c) => (isRefresh(c.url) ? "refresh" : "call"))).toEqual(["call", "refresh", "call"]);
-    expect(jar.get("vitamind_token")).toBe("access-new");
+    expect(jar.get("synq_token")).toBe("access-new");
     expect(jar.get("psychologist_refresh_token")).toBe("refresh-rotated");
+  });
+
+  it("authenticates with only the legacy vitamind_token cookie", async () => {
+    jar.delete("synq_token");
+    jar.set("vitamind_token", "access-legacy");
+    const calls = mockBackend(() => json({ id: "p1" }));
+    await expect(apiClient("/v1/psychologist/me")).resolves.toEqual({ id: "p1" });
+    expect(authOf(calls[0].init)).toBe("Bearer access-legacy");
+  });
+
+  it("prefers synq_token over the legacy cookie when both are present", async () => {
+    jar.set("vitamind_token", "access-legacy");
+    const calls = mockBackend(() => json({ id: "p1" }));
+    await apiClient("/v1/psychologist/me");
+    expect(authOf(calls[0].init)).toBe("Bearer access-old");
+  });
+
+  it("drops the legacy cookie when a refresh writes the new one", async () => {
+    jar.delete("synq_token");
+    jar.set("vitamind_token", "access-legacy");
+    mockBackend((url, init) => {
+      if (isRefresh(url)) return json({ data: { access_token: "access-new" } });
+      return authOf(init) === "Bearer access-new" ? json({ id: "p1" }) : json({ message: "expired" }, 401);
+    });
+    await expect(apiClient("/v1/psychologist/me")).resolves.toEqual({ id: "p1" });
+    expect(jar.get("synq_token")).toBe("access-new");
+    expect(jar.has("vitamind_token")).toBe(false);
   });
 
   it("gives up after ONE replay: a second 401 is an error, not a loop", async () => {

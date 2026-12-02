@@ -28,11 +28,11 @@ describe.skipIf(!process.env.SYNQ_SMOKE)("apiClient against the real backend (no
   });
 
   it("401 with a refresh token the backend does not know: one refresh, then session-expired", async () => {
-    jar.set("vitamind_token", "stale");
+    jar.set("synq_token", "stale");
     jar.set("psychologist_refresh_token", "unknown-refresh-token");
     const error = await fail(() => apiClient("/v1/psychologist/patients"));
     expect(error).toMatchObject({ status: 401, code: "UNAUTHORIZED" });
-    expect(jar.get("vitamind_token")).toBe("stale");
+    expect(jar.get("synq_token")).toBe("stale");
   });
 
   it("400 validation: the backend's message array is joined into one readable message", async () => {

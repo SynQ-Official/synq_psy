@@ -3,6 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Activity, ArrowLeft, LayoutDashboard, Lock, ScrollText, ShieldCheck } from "lucide-react";
+import { useI18n } from "@/i18n/I18nProvider";
 
 function PulseLine() {
   return (
@@ -25,6 +26,7 @@ function PulseLine() {
 }
 
 export default function NotFound() {
+  const { t } = useI18n();
   return (
     <div className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden bg-white px-4 py-12">
       <div
@@ -36,7 +38,7 @@ export default function NotFound() {
       <div className="relative w-full max-w-lg space-y-8 text-center">
         <p className="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white/80 px-3 py-1 text-xs font-medium text-slate-500 backdrop-blur">
           <Activity size={14} aria-hidden className="text-teal-700" />
-          Clinical platform · Audited workspace
+          {t("shell.notFound.badge")}
         </p>
 
         {/* Brand focal point — larger than the 44px header mark */}
@@ -55,11 +57,8 @@ export default function NotFound() {
 
         <div className="space-y-2">
           <p className="text-7xl font-bold tabular-nums tracking-tight text-slate-900">404</p>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">No record of this page</h1>
-          <p className="mx-auto max-w-md text-sm leading-6 text-slate-500">
-            The page you are looking for does not exist or was moved. Your workspace and clinical data are
-            unaffected.
-          </p>
+          <h1 className="text-xl font-semibold tracking-tight text-slate-900">{t("shell.notFound.title")}</h1>
+          <p className="mx-auto max-w-md text-sm leading-6 text-slate-500">{t("shell.notFound.body")}</p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
@@ -68,26 +67,26 @@ export default function NotFound() {
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
           >
             <LayoutDashboard size={16} aria-hidden />
-            Return to dashboard
+            {t("shell.notFound.toDashboard")}
           </Link>
           <Link
             href="/"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-900 transition hover:bg-slate-50"
           >
             <ArrowLeft size={16} aria-hidden />
-            Go to home
+            {t("shell.notFound.toHome")}
           </Link>
         </div>
 
         <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
           <span className="flex items-center gap-1.5">
-            <Lock size={12} aria-hidden /> Encrypted session
+            <Lock size={12} aria-hidden /> {t("shell.notFound.encrypted")}
           </span>
           <span className="flex items-center gap-1.5">
-            <ScrollText size={12} aria-hidden /> Every access is audited
+            <ScrollText size={12} aria-hidden /> {t("shell.notFound.audited")}
           </span>
           <span className="flex items-center gap-1.5">
-            <ShieldCheck size={12} aria-hidden /> Consent-scoped data
+            <ShieldCheck size={12} aria-hidden /> {t("shell.notFound.consent")}
           </span>
         </footer>
       </div>

@@ -25,6 +25,14 @@ export const ACCESS_COOKIE_OPTIONS = {
   maxAge: 15 * 60,
 };
 
+export const LICENSE_REVIEW_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: isProd,
+  sameSite: "lax" as const,
+  path: "/license-review",
+  maxAge: 15 * 60,
+};
+
 export const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: isProd,

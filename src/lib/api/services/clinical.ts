@@ -6,6 +6,8 @@ import type {
   ExerciseAssignment,
   ExerciseCatalogItem,
   FocusGoal,
+  InsightRating,
+  LuminaInsights,
   Medication,
   MedicationInput,
   RelapseSignature,
@@ -68,4 +70,10 @@ export const clinicalApi = {
   setAmbienceActivation: (patientId: string, active: boolean) =>
     apiClient<{ data: AmbienceStatus }>(`${patient(patientId)}/ambiences/activation`, { method: "PUT", body: JSON.stringify({ active }) }),
   getAmbienceSummary: (patientId: string) => apiClient<{ data: AmbienceSummary }>(`${patient(patientId)}/ambiences/summary`),
+
+  /** Lumina insights: consent-gated, audited by the API on every view. */
+  getLuminaInsights: (patientId: string) => apiClient<{ data: LuminaInsights }>(`${patient(patientId)}/lumina-insights`),
+  rateLuminaInsight: (patientId: string, key: string, rating: InsightRating, correction?: string) =>
+    apiClient<{ data: { id: string; insightKey: string; rating: InsightRating } }>(`${patient(patientId)}/lumina-insights/${encodeURIComponent(key)}/feedback`,
+      { method: "POST", body: JSON.stringify({ rating, ...(correction ? { correction } : {}) }) }),
 };

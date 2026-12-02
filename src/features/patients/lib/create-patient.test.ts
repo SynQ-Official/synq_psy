@@ -1,36 +1,92 @@
 import { describe, expect, it } from "vitest";
-import { buildRequest, canCreatePatients, createPatientSchema, describeFailure, EMPTY_VALUES, type CreatePatientValues } from "@/features/patients/lib/create-patient";
+import {
+  buildRequest, canCreatePatients, describeFailure, EMPTY_VALUES, isAdult, makeCreatePatientSchema, type CreatePatientInput,
+} from "@/features/patients/lib/create-patient";
+import { MESSAGES } from "@/i18n/messages";
+import type { T } from "@/i18n/server";
+import { translate } from "@/i18n/translate";
 
-const valid = (over: Partial<CreatePatientValues> = {}): CreatePatientValues => ({ ...EMPTY_VALUES, email: "qa.patient@example.com", ...over });
-const issues = (values: CreatePatientValues) => {
-  const res = createPatientSchema.safeParse(values);
+const t: T = (key, vars) => translate(MESSAGES.en, "en", key, vars);
+const schema = makeCreatePatientSchema(t);
+const MINOR = "SynQ adult accounts are for people aged 18 and over. For a child or teenager, use the family flow (parent-led account).";
+
+const valid = (over: Partial<CreatePatientInput> = {}): CreatePatientInput => ({ ...EMPTY_VALUES, email: "qa.patient@example.com", pathway: "MIRA", ...over });
+const issues = (values: CreatePatientInput) => {
+  const res = schema.safeParse(values);
   return res.success ? {} : Object.fromEntries([...res.error.issues].reverse().map((i) => [i.path[0], i.message]));
 };
 
 describe("create patient — validation", () => {
-  it("accepts the minimum (email only)", () => expect(issues(valid())).toEqual({}));
+  it("accepts the minimum (email and a decided pathway)", () => expect(issues(valid())).toEqual({}));
   it("requires an email", () => expect(issues(valid({ email: "  " })).email).toMatch(/Enter the patient/));
   it("rejects an invalid email", () => expect(issues(valid({ email: "not-an-email" })).email).toMatch(/valid email/));
-  it("rejects an invalid phone, accepts the backend's formats", () => {
-    expect(issues(valid({ phoneNumber: "abc" })).phoneNumber).toBeDefined();
-    expect(issues(valid({ phoneNumber: "+216 12 345 678" }))).toEqual({});
+  it("rejects an invalid phone, accepts the backend's formats (account)", () => {
+    expect(issues(valid({ method: "account", phoneNumber: "abc" })).phoneNumber).toBeDefined();
+    expect(issues(valid({ method: "account", phoneNumber: "+216 12 345 678" }))).toEqual({});
   });
-  it("rejects future and malformed birth dates", () => {
-    expect(issues(valid({ birthDate: "2999-01-01" })).birthDate).toMatch(/future/);
-    expect(issues(valid({ birthDate: "12/04/1990" })).birthDate).toBeDefined();
-    expect(issues(valid({ birthDate: "1890-01-01" })).birthDate).toBeDefined();
-    expect(issues(valid({ birthDate: "1990-04-12" }))).toEqual({});
+  it("rejects future, impossible and malformed birth dates (account)", () => {
+    expect(issues(valid({ method: "account", birthDate: "2999-01-01" })).birthDate).toMatch(/future/);
+    expect(issues(valid({ method: "account", birthDate: "12/04/1990" })).birthDate).toBeDefined();
+    expect(issues(valid({ method: "account", birthDate: "1890-01-01" })).birthDate).toBeDefined();
+    expect(issues(valid({ method: "account", birthDate: "1990-04-12" }))).toEqual({});
   });
-  it("applies the nickname rules", () => {
-    expect(issues(valid({ nickname: "a" })).nickname).toBeDefined();
-    expect(issues(valid({ nickname: "bad<name>" })).nickname).toBeDefined();
+  it("rejects a calendar-impossible birth date", () => {
+    expect(issues(valid({ method: "account", birthDate: "2001-02-30" })).birthDate).toBe("Enter a valid birth date.");
+  });
+  it("applies the nickname rules (account)", () => {
+    expect(issues(valid({ method: "account", nickname: "a" })).nickname).toBeDefined();
+    expect(issues(valid({ method: "account", nickname: "bad<name>" })).nickname).toBeDefined();
+  });
+  it("ignores hidden account-only fields on an invitation", () => {
+    expect(issues(valid({ method: "invitation", nickname: "a", phoneNumber: "abc", birthDate: "2015-01-01", country: "x".repeat(70) }))).toEqual({});
+  });
+});
+
+describe("create patient — care pathway", () => {
+  it("no decision is preselected: the clinician must choose", () => {
+    expect(EMPTY_VALUES.pathway).toBe("");
+    expect(issues(valid({ pathway: "" })).pathway).toBe("Choose how the care path is set.");
+  });
+  it("ASSIGNED requires a care path", () => {
+    expect(issues(valid({ pathway: "ASSIGNED", track: "" })).track).toBe("Choose a care path.");
+  });
+  it("ASSIGNED with a path, and MIRA without one, are valid", () => {
+    expect(issues(valid({ pathway: "ASSIGNED", track: "BIPOLAR" }))).toEqual({});
+    expect(issues(valid({ pathway: "MIRA", track: "" }))).toEqual({});
+  });
+});
+
+describe("create patient — adults only", () => {
+  it("turns 18 on the UTC birthday itself, not the day before", () => {
+    const before = new Date(Date.UTC(2026, 5, 14, 23, 59, 59));
+    const birthday = new Date(Date.UTC(2026, 5, 15, 0, 0, 0));
+    expect(isAdult("2008-06-15", before)).toBe(false);
+    expect(isAdult("2008-06-15", birthday)).toBe(true);
+  });
+  it("counts the 29 February birthday as reached on 1 March in a non-leap year", () => {
+    expect(isAdult("2008-02-29", new Date(Date.UTC(2026, 1, 28)))).toBe(false);
+    expect(isAdult("2008-02-29", new Date(Date.UTC(2026, 2, 1)))).toBe(true);
+  });
+  it("treats malformed and impossible dates as not adult", () => {
+    expect(isAdult("15/06/2008", new Date(Date.UTC(2030, 0, 1)))).toBe(false);
+    expect(isAdult("2001-02-30", new Date(Date.UTC(2030, 0, 1)))).toBe(false);
+  });
+  it("blocks a minor on an account, but not on an invitation", () => {
+    expect(issues(valid({ method: "account", birthDate: "2015-01-01" })).birthDate).toBe(MINOR);
+    expect(issues(valid({ method: "invitation", birthDate: "2015-01-01" }))).toEqual({});
   });
 });
 
 describe("create patient — request payload", () => {
   it("invitation: only email, language and track; never a clinician id or account details", () => {
-    const req = buildRequest(valid({ track: "ADHD", nickname: "ignored", phoneNumber: "+216 12 345 678" }));
+    const req = buildRequest(valid({ pathway: "ASSIGNED", track: "ADHD", nickname: "ignored", phoneNumber: "+216 12 345 678" }));
     expect(req).toEqual({ method: "invitation", dto: { email: "qa.patient@example.com", language: "EN", track: "ADHD" } });
+  });
+  it("MIRA never sends a track, even with a stale value", () => {
+    const invitation = buildRequest(valid({ track: "ADHD" }));
+    const account = buildRequest(valid({ method: "account", track: "BIPOLAR" }));
+    expect("track" in invitation.dto).toBe(false);
+    expect("track" in account.dto).toBe(false);
   });
   it("account: sends filled optional fields only, trimmed", () => {
     const req = buildRequest(valid({ method: "account", email: " qa@example.com ", nickname: " Sam ", gender: "OTHER", language: "AR" }));
@@ -40,13 +96,21 @@ describe("create patient — request payload", () => {
 });
 
 describe("create patient — failures", () => {
-  const f = (status: number, message = "boom", code?: string) => describeFailure({ status, message, code });
-  it("401 blocks and says nothing was created", () => expect(f(401)).toMatchObject({ blocking: true, title: expect.stringMatching(/session/) }));
-  it("403 surfaces the backend's reason and blocks", () => expect(f(403, "Role denied")).toMatchObject({ blocking: true, message: "Role denied" }));
+  const f = (status: number, message = "boom", code?: string) => describeFailure({ status, message, code }, t);
+  it("401 blocks and says nothing was created, and offers sign-in", () => {
+    expect(f(401)).toMatchObject({ blocking: true, title: expect.stringMatching(/session/), action: { href: "/signin" } });
+  });
+  it("403 surfaces the backend's reason, blocks, and offers the patients list", () => {
+    expect(f(403, "Role denied")).toMatchObject({ blocking: true, message: "Role denied", action: { href: "/dashboard/patients" } });
+  });
   it("409 ACCOUNT_EXISTS marks the email and says nothing was created", () => {
     expect(f(409, "x", "ACCOUNT_EXISTS")).toMatchObject({ field: "email", message: expect.stringMatching(/No new record/) });
   });
   it("409 NICKNAME_TAKEN marks the nickname", () => expect(f(409, "x", "NICKNAME_TAKEN").field).toBe("nickname"));
+  it("UNDER_18 and INVALID_BIRTH_DATE mark the birth date with the check-the-form title", () => {
+    expect(f(422, "x", "UNDER_18")).toMatchObject({ field: "birthDate", title: "Please check the form", message: MINOR });
+    expect(f(422, "x", "INVALID_BIRTH_DATE")).toMatchObject({ field: "birthDate", message: "Enter a valid birth date." });
+  });
   it("400/422 show the backend message and find the field", () => {
     expect(f(400, "phoneNumber must be a phone number")).toMatchObject({ field: "phoneNumber", message: "phoneNumber must be a phone number" });
     expect(f(422, "birthDate must be a valid ISO 8601 date string").field).toBe("birthDate");

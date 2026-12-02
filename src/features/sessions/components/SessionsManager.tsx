@@ -56,7 +56,7 @@ const sessionSchema = (t: Translate) =>
       .min(1, t("schedule.sessions.validation.dateTime"))
       .refine((value) => new Date(value).getTime() > Date.now() - 5 * 60_000, t("schedule.sessions.validation.future")),
     durationMinutes: z.coerce
-      .number()
+      .number<number>()
       .min(15, t("schedule.sessions.validation.minDuration"))
       .max(240, t("schedule.sessions.validation.maxDuration")),
     type: z.enum(["INITIAL", "FOLLOW_UP", "REVIEW", "EMERGENCY"]),

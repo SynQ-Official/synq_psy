@@ -56,7 +56,7 @@ function FormDialog({ open, onOpenChange, title, description, trigger, children 
 function buildThresholdSchema(t: Translate) {
   return z.object({
     metric: z.enum(["DRIFT_SCORE", "SLEEP_HOURS_DROP", "CHECKIN_MISSED_DAYS", "MOOD_LOW", "ANXIETY_HIGH", "MEDICATION_MISSED_DOSES"]),
-    value: z.coerce.number().min(0, t("patientProfile.clinical.thresholds.negative")),
+    value: z.coerce.number<number>().min(0, t("patientProfile.clinical.thresholds.negative")),
   });
 }
 type ThresholdValues = z.infer<ReturnType<typeof buildThresholdSchema>>;

@@ -7,8 +7,9 @@ import { Activity, AlertTriangle, Check, FileText, HeartPulse, MessageSquareText
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import type { ConfirmedDiagnosis, ExerciseAssignment, FocusGoal, Medication, RelapseSignature, SecureMessagesResponse, ThresholdItem, TimelineEvent } from "@/lib/api/psychologist";
-import { assignExerciseAction, createGoalAction, createMedicationAction, createRelapseSignatureAction, createTimelineEventAction, reviseDiagnosisAction, sendMessageAction, updateMedicationAction, updateRelapseSignatureAction, updateThresholdsAction } from "@/features/clinical/actions";
+import type { ClinicianRole, ConfirmedDiagnosis, ExerciseAssignment, FocusGoal, Medication, RelapseSignature, SafetyPlanInstructions, SecureMessagesResponse, ThresholdItem, TimelineEvent } from "@/lib/api/psychologist";
+import { assignExerciseAction, createGoalAction, createMedicationAction, createRelapseSignatureAction, createTimelineEventAction, reviseDiagnosisAction, sendMessageAction, updateMedicationAction, updateRelapseSignatureAction, updateSafetyPlanAction, updateThresholdsAction } from "@/features/clinical/actions";
+import { adoptSafetyPlan, canEditSafetyPlan, safetyPlanPayload } from "@/features/patients/lib/safety-plan";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -183,6 +184,48 @@ export function CarePlanPanel({ patientId, initialExercises, initialGoals, exerc
   const addExercise = exerciseForm.handleSubmit(async (values) => { setSaving(true); try { const result = await unwrapped(assignExerciseAction)(patientId, { exerciseId: values.exerciseId, frequency: "1x per week" }); setExercises((current) => [{ id: result.id, exerciseId: values.exerciseId, status: "ASSIGNED", frequency: "1x per week", note: null, startsAt: new Date().toISOString(), endsAt: null, exercise: exerciseCatalog.find((item) => item.id === values.exerciseId) ?? { id: values.exerciseId, title: t("patientProfile.clinical.care.fallbackExercise"), type: "EXERCISE", durationMinutes: null }, completions: [] }, ...current]); setExerciseOpen(false); exerciseForm.reset(); toast.success(t("patientProfile.clinical.care.assigned")); } catch (error) { toast.error(errorMessage(error, t("patientProfile.clinical.care.assignFailed"))); } finally { setSaving(false); } });
   const addGoal = goalForm.handleSubmit(async (values) => { setSaving(true); try { const result = await unwrapped(createGoalAction)(patientId, { title: values.title }); setGoals((current) => [{ id: result.id, title: values.title, description: null, status: "ACTIVE", weekStart: null }, ...current]); setGoalOpen(false); goalForm.reset(); toast.success(t("patientProfile.clinical.care.goalAdded")); } catch (error) { toast.error(errorMessage(error, t("patientProfile.clinical.care.goalFailed"))); } finally { setSaving(false); } });
   return <div className="space-y-5"><Panel icon={<Target size={17} />} title={t("patientProfile.clinical.care.exercisesTitle")} description={t("patientProfile.clinical.care.exercisesDescription")}><div className="space-y-2">{exercises.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl bg-[#f8fafc] p-3"><div><p className="font-semibold text-[#0f172a]">{item.exercise.title}</p><p className="text-xs text-[#64748b]">{item.frequency || t("patientProfile.clinical.care.noFrequency")} · {t("patientProfile.clinical.care.completions", { count: item.completions.length })}</p></div><Badge variant="info">{item.status}</Badge></div>)}{exercises.length === 0 && <p className="text-sm text-[#64748b]">{t("patientProfile.clinical.care.exercisesEmpty")}</p>}</div><FormDialog open={exerciseOpen} onOpenChange={(value) => { setExerciseOpen(value); if (value) exerciseForm.reset(); }} title={t("patientProfile.clinical.care.assignTitle")} description={t("patientProfile.clinical.care.assignDescription")} trigger={<Button size="sm" className="mt-4"><Plus size={14} />{t("patientProfile.clinical.care.assignButton")}</Button>}><Form {...exerciseForm}><form onSubmit={addExercise} className="space-y-4"><FormField control={exerciseForm.control} name="exerciseId" render={({ field }) => <FormItem><FormLabel>{t("patientProfile.clinical.care.exercise")}</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder={t("patientProfile.clinical.care.chooseExercise")} /></SelectTrigger></FormControl><SelectContent>{exerciseCatalog.map((item) => <SelectItem key={item.id} value={item.id}>{item.title}</SelectItem>)}</SelectContent></Select><FormMessage /></FormItem>} /><DialogFooter><Button type="button" variant="ghost" onClick={() => setExerciseOpen(false)}>{t("patientProfile.clinical.cancel")}</Button><Button type="submit" disabled={saving}><Plus size={15} />{saving ? t("patientProfile.clinical.assigning") : t("patientProfile.clinical.care.assignButton")}</Button></DialogFooter></form></Form></FormDialog></Panel><Panel icon={<HeartPulse size={17} />} title={t("patientProfile.clinical.care.goalsTitle")} description={t("patientProfile.clinical.care.goalsDescription")}><div className="space-y-2">{goals.map((item) => <div key={item.id} className="rounded-xl bg-[#f8fafc] p-3"><p className="font-semibold text-[#0f172a]">{item.title}</p><p className="text-xs text-[#64748b]">{item.description || t("patientProfile.clinical.care.goalToDefine")}</p></div>)}{goals.length === 0 && <p className="text-sm text-[#64748b]">{t("patientProfile.clinical.care.goalsEmpty")}</p>}</div><FormDialog open={goalOpen} onOpenChange={(value) => { setGoalOpen(value); if (value) goalForm.reset(); }} title={t("patientProfile.clinical.care.goalAddTitle")} description={t("patientProfile.clinical.care.goalAddDescription")} trigger={<Button size="sm" className="mt-4"><Plus size={14} />{t("patientProfile.clinical.care.goalAddButton")}</Button>}><Form {...goalForm}><form onSubmit={addGoal} className="space-y-4"><FormField control={goalForm.control} name="title" render={({ field }) => <FormItem><FormLabel>{t("patientProfile.clinical.care.goal")}</FormLabel><FormControl><Input {...field} placeholder={t("patientProfile.clinical.care.goalPlaceholder")} /></FormControl><FormMessage /></FormItem>} /><DialogFooter><Button type="button" variant="ghost" onClick={() => setGoalOpen(false)}>{t("patientProfile.clinical.cancel")}</Button><Button type="submit" disabled={saving}><Plus size={15} />{saving ? t("patientProfile.clinical.adding") : t("patientProfile.clinical.care.goalAddButton")}</Button></DialogFooter></form></Form></FormDialog></Panel></div>;
+}
+
+/** A failed load (`initial` null) disables saving, so an empty field can never overwrite the stored instructions. */
+export function SafetyPlanPanel({ patientId, initial, role }: { patientId: string; initial: SafetyPlanInstructions | null; role: ClinicianRole }) {
+  const { t, locale } = useI18n();
+  const dateLocale = DATE_LOCALES[locale];
+  const canEdit = canEditSafetyPlan(role);
+  const [saved, setSaved] = useState(initial);
+  const [text, setText] = useState(initial?.instructions ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // A load that arrives after a failed one (router.refresh) is adopted during render. A held plan is never replaced.
+  const adopted = adoptSafetyPlan(saved, initial);
+  if (adopted !== saved) {
+    setSaved(adopted);
+    setText(adopted?.instructions ?? "");
+  }
+  const dirty = saved !== null && safetyPlanPayload(text) !== saved.instructions;
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      // The typed text is kept as it is: only the stored copy is replaced, so nothing typed is lost on a failed save.
+      setSaved(await unwrapped(updateSafetyPlanAction)(patientId, safetyPlanPayload(text)));
+      toast.success(t("patientProfile.clinical.safetyPlan.saved"));
+    } catch (err) {
+      const message = errorMessage(err, t("patientProfile.clinical.safetyPlan.saveFailed"));
+      setError(message);
+      toast.error(message);
+    } finally {
+      setSaving(false);
+    }
+  };
+  return <Panel icon={<ShieldCheck size={17} />} title={t("patientProfile.clinical.safetyPlan.title")} description={t("patientProfile.clinical.safetyPlan.description")}>
+    {saved === null && <p role="alert" className="mb-3 text-sm text-[#b91c1c]">{t("patientProfile.clinical.safetyPlan.loadFailed")}</p>}
+    <Textarea value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} rows={5} disabled={saved === null} readOnly={!canEdit} aria-label={t("patientProfile.clinical.safetyPlan.label")} placeholder={t("patientProfile.clinical.safetyPlan.placeholder")} />
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-xs text-[#64748b]">{saved?.instructionsUpdatedAt ? t("patientProfile.clinical.safetyPlan.lastUpdated", { date: format(new Date(saved.instructionsUpdatedAt), "PPp", { locale: dateLocale }) }) : t("patientProfile.clinical.safetyPlan.neverUpdated")}</p>
+      {canEdit ? <Button size="sm" disabled={!dirty || saving} onClick={() => void save()}><Save size={14} />{saving ? t("patientProfile.clinical.saving") : t("patientProfile.clinical.safetyPlan.save")}</Button> : <p className="text-xs text-[#64748b]">{t("patientProfile.clinical.safetyPlan.readOnly")}</p>}
+    </div>
+    {error && <p role="alert" className="mt-3 text-sm text-[#b91c1c]">{error}</p>}
+  </Panel>;
 }
 
 const diagnosisSchema = z.object({ diagnosis: z.enum(["ADHD", "BIPOLAR", "SCHIZOPHRENIA"]), diagnosisLabel: z.string().trim().max(120).optional(), notes: z.string().trim().max(2000).optional() });

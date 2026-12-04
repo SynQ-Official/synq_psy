@@ -95,7 +95,7 @@ export function LifeChartPanel({ patientId, data: initialData }: { patientId: st
     () => ({
       mood: average(data.checkins.map((entry) => entry.mood)),
       energy: average(data.checkins.map((entry) => entry.energy)),
-      focus: average(data.checkins.map((entry) => entry.focus)),
+      focus: average(data.checkins.flatMap((entry) => (entry.focus === null ? [] : [entry.focus]))),
       sleep: average(data.checkins.flatMap((entry) => (entry.sleepHours === null ? [] : [entry.sleepHours]))),
       latestDrift: data.driftScores.at(-1) ?? null,
     }),

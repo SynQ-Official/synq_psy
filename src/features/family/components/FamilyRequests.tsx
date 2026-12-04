@@ -40,10 +40,11 @@ const STATUS_KEY: Record<FamilyStatus, TKey> = {
   REJECTED: "inbox.family.status.REJECTED",
   SUSPENDED: "inbox.family.status.SUSPENDED",
   REVOKED: "inbox.family.status.REVOKED",
+  AUTONOMOUS: "inbox.family.status.AUTONOMOUS",
 };
 const STATUS_TONE: Record<FamilyStatus, string> = {
   DRAFT: "bg-slate-100 text-slate-700", PENDING_REVIEW: "bg-amber-50 text-amber-800", APPROVED: "bg-teal-50 text-teal-800", ACTIVE: "bg-emerald-50 text-emerald-800",
-  REJECTED: "bg-slate-100 text-slate-700", SUSPENDED: "bg-orange-50 text-orange-800", REVOKED: "bg-slate-100 text-slate-500",
+  REJECTED: "bg-slate-100 text-slate-700", SUSPENDED: "bg-orange-50 text-orange-800", REVOKED: "bg-slate-100 text-slate-500", AUTONOMOUS: "bg-sky-50 text-sky-800",
 };
 const RELATIONSHIP_KEY: Record<FamilyRelationship, TKey> = {
   MOTHER: "inbox.family.relationship.MOTHER",

@@ -98,6 +98,7 @@ export const inbox: Shape<typeof en> = {
       REJECTED: "Refusé",
       SUSPENDED: "Suspendu",
       REVOKED: "Révoqué",
+      AUTONOMOUS: "Sans clinicien",
     },
     relationship: { MOTHER: "Mère", FATHER: "Père", LEGAL_GUARDIAN: "Tuteur légal", OTHER_CAREGIVER: "Autre aidant" },
     row: { ageYo: "{age} ans", parent: "{relationship} : {name} · {email}" },

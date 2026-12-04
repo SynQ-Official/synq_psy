@@ -1,5 +1,5 @@
 // Client-safe family types and constants. Kept free of server-only imports (next/headers) so client components can use them.
-export type FamilyStatus = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "ACTIVE" | "REJECTED" | "SUSPENDED" | "REVOKED";
+export type FamilyStatus = "DRAFT" | "PENDING_REVIEW" | "APPROVED" | "ACTIVE" | "REJECTED" | "SUSPENDED" | "REVOKED" | "AUTONOMOUS";
 export type FamilyRelationship = "MOTHER" | "FATHER" | "LEGAL_GUARDIAN" | "OTHER_CAREGIVER";
 export type FamilyTrack = "ADHD" | "BIPOLAR" | "SCHIZOPHRENIA";
 export const FAMILY_PERMISSION_KEYS = [

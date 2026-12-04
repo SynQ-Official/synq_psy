@@ -79,6 +79,8 @@ export const patientProfile: Shape<typeof en> = {
     filter: "Filtrer",
     unavailable: "Journal indisponible.",
     empty: "Aucune entrée de journal sur cette période.",
+    noText: "Aucun texte écrit",
+    emotions: { calm: "Calme", happy: "Heureux", grateful: "Reconnaissant", hopeful: "Plein d'espoir", proud: "Fier", energized: "Plein d'énergie", tired: "Fatigué", anxious: "Anxieux", sad: "Triste", irritable: "Irritable", overwhelmed: "Débordé", lonely: "Seul" },
     mood: "Humeur : {mood}/5",
   },
   assessments: {
@@ -258,6 +260,19 @@ export const patientProfile: Shape<typeof en> = {
     contentMax: "Les notes sont limitées à 20 000 caractères.",
   },
   clinical: {
+    safetyPlan: {
+      title: "Consignes du plan de sécurité",
+      description: "Le patient les lit sur son écran de crise. Si ce champ est vide, un message d'ancrage générique s'affiche à la place.",
+      label: "Consignes pour le patient",
+      placeholder: "Par exemple : quoi faire en premier, qui appeler, ce qu'il faut éviter.",
+      save: "Enregistrer les consignes",
+      saved: "Consignes du plan de sécurité enregistrées",
+      saveFailed: "Impossible d'enregistrer les consignes du plan de sécurité",
+      loadFailed: "Le plan de sécurité n'a pas pu être chargé. Rechargez la page pour réessayer.",
+      lastUpdated: "Dernière mise à jour : {date}",
+      neverUpdated: "Pas encore rédigé",
+      readOnly: "Seul un psychiatre, un psychologue ou un thérapeute peut modifier ces consignes.",
+    },
     cancel: "Annuler",
     optional: "(facultatif)",
     saving: "Enregistrement…",

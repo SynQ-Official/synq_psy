@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import type {
   AmbienceStatus,
   AmbienceSummary,
+  SafetyPlanInstructions,
   LuminaInsights,
   AssessmentDetailResponse,
   AssessmentListItem,
@@ -67,7 +68,7 @@ import { JournalPanel } from "@/features/journal/components/JournalPanel";
 import { AmbiencesPanel } from "@/features/patients/components/AmbiencesPanel";
 import { LuminaInsightsPanel } from "@/features/patients/components/LuminaInsightsPanel";
 import { ConsentPanel, LifeChartPanel } from "@/features/patients/components/LifeChartPanel";
-import { ThresholdsPanel, RelapseSignaturesPanel, MedicationsPanel, TimelinePanel, MessagesPanel, CarePlanPanel, DiagnosisPanel } from "@/features/patients/components/ClinicalPatientPanels";
+import { ThresholdsPanel, RelapseSignaturesPanel, MedicationsPanel, TimelinePanel, MessagesPanel, CarePlanPanel, DiagnosisPanel, SafetyPlanPanel } from "@/features/patients/components/ClinicalPatientPanels";
 import { RiskBadge } from "@/features/risks/components/RiskBadge";
 import { RISK_META, isUrgent, toRiskLevel } from "@/features/risks/lib/risk";
 import { parsePatientTab, type PatientTab } from "@/features/patients/lib/patient-tabs";
@@ -102,6 +103,8 @@ interface PatientProfileProps {
   /** Comfort sounds: the clinician's switch and the last 30 days. Null when not loaded (another tab) or unavailable. */
   ambience: AmbienceStatus | null;
   ambienceSummary: AmbienceSummary | null;
+  /** The clinician's safety-plan instructions. Null when not loaded (another tab) or the read failed. */
+  safetyPlan: SafetyPlanInstructions | null;
   luminaInsights: LuminaInsights | null;
   initialTab?: string;
   initialAssessmentId?: string;
@@ -454,7 +457,7 @@ export function PatientProfile(props: PatientProfileProps) {
             <TabsContent value="consent" className="mt-5"><ConsentPanel consent={consent} /></TabsContent>
             <TabsContent value="messages" className="mt-5"><MessagesPanel patientId={id} initialMessages={messages} /></TabsContent>
             <TabsContent value="timeline" className="mt-5"><TimelinePanel patientId={id} events={timeline} /></TabsContent>
-            <TabsContent value="care-plan" className="mt-5"><CarePlanPanel patientId={id} initialExercises={exercises} initialGoals={goals} exerciseCatalog={exerciseCatalog} /></TabsContent>
+            <TabsContent value="care-plan" className="mt-5 space-y-5"><CarePlanPanel patientId={id} initialExercises={exercises} initialGoals={goals} exerciseCatalog={exerciseCatalog} /><SafetyPlanPanel key={id} patientId={id} initial={props.safetyPlan} role={profileRole} /></TabsContent>
             <TabsContent value="diagnosis" className="mt-5"><DiagnosisPanel patientId={id} initialDiagnoses={diagnoses} canEdit={profileRole === "PSYCHIATRIST"} /></TabsContent>
             <TabsContent value="ambiences" className="mt-5"><AmbiencesPanel patientId={id} status={props.ambience} summary={props.ambienceSummary} canEdit={profileRole !== "CARE_COORDINATOR"} /></TabsContent>
             <TabsContent value="lumina" className="mt-5"><LuminaInsightsPanel patientId={id} insights={props.luminaInsights} /></TabsContent>

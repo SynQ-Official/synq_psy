@@ -95,6 +95,7 @@ export const inbox = {
       REJECTED: "Rejected",
       SUSPENDED: "Suspended",
       REVOKED: "Revoked",
+      AUTONOMOUS: "Without a clinician",
     },
     relationship: { MOTHER: "Mother", FATHER: "Father", LEGAL_GUARDIAN: "Legal guardian", OTHER_CAREGIVER: "Other caregiver" },
     row: { ageYo: "{age} y/o", parent: "{relationship}: {name} · {email}" },

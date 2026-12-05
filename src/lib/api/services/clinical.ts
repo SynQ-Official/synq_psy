@@ -12,6 +12,7 @@ import type {
   MedicationInput,
   RelapseSignature,
   RelapseSignatureInput,
+  SafetyPlanInstructions,
   SecureMessage,
   SecureMessagesResponse,
   ThresholdItem,
@@ -43,6 +44,11 @@ export const clinicalApi = {
     apiClient<Medication>(`${patient(patientId)}/medications`, { method: "POST", body: JSON.stringify(dto) }),
   updateMedication: (patientId: string, medicationId: string, dto: MedicationInput) =>
     apiClient<Medication>(`${patient(patientId)}/medications/${medicationId}`, { method: "PATCH", body: JSON.stringify(dto) }),
+
+  getSafetyPlan: (patientId: string) => apiClient<SafetyPlanInstructions>(`${patient(patientId)}/safety-plan`),
+  /** Null clears the instructions; the patient then sees the generic grounding message. */
+  updateSafetyPlan: (patientId: string, instructions: string | null) =>
+    apiClient<SafetyPlanInstructions>(`${patient(patientId)}/safety-plan`, { method: "PUT", body: JSON.stringify({ instructions }) }),
 
   getTimelineEvents: (patientId: string) => apiClient<{ data: TimelineEvent[] }>(`${patient(patientId)}/timeline-events`),
   createTimelineEvent: (patientId: string, dto: { title: string; details?: string; occurredAt: string; medicationId?: string }) =>

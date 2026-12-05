@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { ApiError } from "@/lib/api/errors";
-import { psychologistApi, type AmbienceStatus, type AmbienceSummary, type LuminaInsights, type AssessmentDetailResponse, type ClinicalAlert, type ConsentResponse, type LifeChartResponse, type AssessmentListItem, type JournalEntry, type PaginatedResponse, type SessionListItem } from "@/lib/api/psychologist";
+import { psychologistApi, type AmbienceStatus, type AmbienceSummary, type LuminaInsights, type AssessmentDetailResponse, type ClinicalAlert, type ConsentResponse, type LifeChartResponse, type AssessmentListItem, type JournalEntry, type PaginatedResponse, type SafetyPlanInstructions, type SessionListItem } from "@/lib/api/psychologist";
 import { PatientProfile } from "@/features/patients/components/PatientProfile";
 import { parsePatientTab, type PatientTab } from "@/features/patients/lib/patient-tabs";
 
@@ -68,7 +68,9 @@ async function loadPatientData(id: string, tab: PatientTab, assessmentId?: strin
     : [null, null];
   // Lumina insights: only when the tab is open (each view is audited; a 403 means not shared or not reconfirmed).
   const luminaInsights = tab === "lumina" ? (await optional<{ data: LuminaInsights } | null>(psychologistApi.getLuminaInsights(id), null))?.data ?? null : null;
-  return { luminaInsights, ambience: ambienceStatus?.data ?? null, ambienceSummary: ambienceSummary?.data ?? null, patient, journal, assessments, initialDetail, notes, sessions, lifeChart, consent, thresholds: thresholds.data, relapseSignatures: relapseSignatures.data, medications, timeline: timeline.data, messages, exercises: exercises.data, goals: goals.data, diagnoses, exerciseCatalog: catalog.data, role, openAlerts: openAlerts.data, emergencyNumber: profile.clinic?.emergencyNumber ?? null };
+  // Never throws: a failed read leaves the panel disabled (null) instead of breaking the whole profile.
+  const safetyPlan: SafetyPlanInstructions | null = tab === "care-plan" ? await psychologistApi.getSafetyPlan(id).catch(() => null) : null;
+  return { safetyPlan, luminaInsights, ambience: ambienceStatus?.data ?? null, ambienceSummary: ambienceSummary?.data ?? null, patient, journal, assessments, initialDetail, notes, sessions, lifeChart, consent, thresholds: thresholds.data, relapseSignatures: relapseSignatures.data, medications, timeline: timeline.data, messages, exercises: exercises.data, goals: goals.data, diagnoses, exerciseCatalog: catalog.data, role, openAlerts: openAlerts.data, emergencyNumber: profile.clinic?.emergencyNumber ?? null };
 }
 
 export default async function PatientDetailPage({ params, searchParams }: PatientDetailPageProps) {
@@ -82,5 +84,5 @@ export default async function PatientDetailPage({ params, searchParams }: Patien
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   }
-  return <PatientProfile patient={data.patient} journal={data.journal} assessments={data.assessments} initialDetail={data.initialDetail} notes={data.notes} sessions={data.sessions.data} lifeChart={data.lifeChart} consent={data.consent} thresholds={data.thresholds} relapseSignatures={data.relapseSignatures} medications={data.medications} timeline={data.timeline} messages={data.messages} exercises={data.exercises} goals={data.goals} diagnoses={data.diagnoses} exerciseCatalog={data.exerciseCatalog} profileRole={data.role} openAlerts={data.openAlerts} emergencyNumber={data.emergencyNumber} ambience={data.ambience} ambienceSummary={data.ambienceSummary} luminaInsights={data.luminaInsights} initialTab={tab} initialAssessmentId={query.assessmentId} />;
+  return <PatientProfile patient={data.patient} journal={data.journal} assessments={data.assessments} initialDetail={data.initialDetail} notes={data.notes} sessions={data.sessions.data} lifeChart={data.lifeChart} consent={data.consent} thresholds={data.thresholds} relapseSignatures={data.relapseSignatures} medications={data.medications} timeline={data.timeline} messages={data.messages} exercises={data.exercises} goals={data.goals} diagnoses={data.diagnoses} exerciseCatalog={data.exerciseCatalog} profileRole={data.role} openAlerts={data.openAlerts} emergencyNumber={data.emergencyNumber} ambience={data.ambience} ambienceSummary={data.ambienceSummary} safetyPlan={data.safetyPlan} luminaInsights={data.luminaInsights} initialTab={tab} initialAssessmentId={query.assessmentId} />;
 }

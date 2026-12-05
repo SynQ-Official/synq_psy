@@ -69,6 +69,8 @@ export const patientProfile = {
     filter: "Filter",
     unavailable: "Journal unavailable.",
     empty: "No journal entries for this period.",
+    noText: "No written text",
+    emotions: { calm: "Calm", happy: "Happy", grateful: "Grateful", hopeful: "Hopeful", proud: "Proud", energized: "Energized", tired: "Tired", anxious: "Anxious", sad: "Sad", irritable: "Irritable", overwhelmed: "Overwhelmed", lonely: "Lonely" },
     mood: "Mood: {mood}/5",
   },
   assessments: {
@@ -240,6 +242,19 @@ export const patientProfile = {
     contentMax: "Notes are limited to 20,000 characters.",
   },
   clinical: {
+    safetyPlan: {
+      title: "Safety plan instructions",
+      description: "The patient reads this on their crisis screen. If it is empty, a generic grounding message is shown instead.",
+      label: "Instructions for the patient",
+      placeholder: "For example, what to do first, who to call, and what to avoid.",
+      save: "Save instructions",
+      saved: "Safety plan instructions saved",
+      saveFailed: "Could not save the safety plan instructions",
+      loadFailed: "The safety plan could not be loaded. Reload the page to try again.",
+      lastUpdated: "Last updated {date}",
+      neverUpdated: "Not written yet",
+      readOnly: "Only a psychiatrist, psychologist or therapist can edit these instructions.",
+    },
     cancel: "Cancel",
     optional: "(optional)",
     saving: "Saving…",

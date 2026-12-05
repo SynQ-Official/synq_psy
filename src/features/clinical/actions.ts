@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { toResult } from "@/lib/api/action-result";
 import { psychologistApi } from "@/lib/api/psychologist";
 import type { Medication, MedicationInput, RelapseSignature, RelapseSignatureInput, ThresholdItem } from "@/lib/api/psychologist";
@@ -12,6 +13,12 @@ export async function createMedicationAction(patientId: string, dto: Pick<Medica
 export async function updateMedicationAction(patientId: string, medicationId: string, dto: MedicationInput) { return toResult(() => psychologistApi.updateMedication(patientId, medicationId, dto)); }
 export async function createTimelineEventAction(patientId: string, dto: { title: string; details?: string; occurredAt: string; medicationId?: string }) { return toResult(() => psychologistApi.createTimelineEvent(patientId, dto)); }
 export async function reviseDiagnosisAction(patientId: string, dto: { diagnosis?: string; diagnosisLabel?: string; status?: string; notes?: string }) { return toResult(() => psychologistApi.reviseDiagnosis(patientId, dto)); }
+/** Revalidates the profile after a save, so back/forward cannot restore the previous text and save it again. */
+export async function updateSafetyPlanAction(patientId: string, instructions: string | null) {
+  const result = await toResult(() => psychologistApi.updateSafetyPlan(patientId, instructions));
+  if (result.ok) revalidatePath(`/dashboard/patients/${patientId}`);
+  return result;
+}
 export async function assignExerciseAction(patientId: string, dto: { exerciseId: string; frequency?: string; note?: string; startsAt?: string; endsAt?: string }) { return toResult(() => psychologistApi.assignExercise(patientId, dto)); }
 export async function createGoalAction(patientId: string, dto: { title: string; description?: string; weekStart?: string }) { return toResult(() => psychologistApi.createGoal(patientId, dto)); }
 export async function rateLuminaInsightAction(patientId: string, key: string, rating: "USEFUL" | "NOT_USEFUL" | "INCORRECT", correction?: string) { return toResult(() => psychologistApi.rateLuminaInsight(patientId, key, rating, correction)); }

@@ -334,6 +334,12 @@ export interface Medication {
 /** What the API accepts when changing a medication (never the server-managed id or user). */
 export type MedicationInput = Partial<Pick<Medication, 'name' | 'dosage' | 'frequency' | 'instructions' | 'startDate' | 'endDate' | 'isActive'>>;
 
+/** The clinician's written instructions in the patient's safety plan (shown on the patient's crisis screen). */
+export interface SafetyPlanInstructions {
+    instructions: string | null;
+    instructionsUpdatedAt: string | null;
+}
+
 export interface TimelineEvent {
     id: string;
     userId: string;
@@ -492,7 +498,8 @@ export interface ConfirmedDiagnosis {
 export interface LifeChartResponse {
     period: { from: string; to: string };
     /** Daily check-ins on the patient's own 1-5 scale; sleep is null when the patient does not share it. */
-    checkins: Array<{ date: string; mood: number; energy: number; focus: number; sleepHours: number | null }>;
+    /** Focus is null on a check-in made without it (the patient's repair path): shown as not answered, never 0. */
+    checkins: Array<{ date: string; mood: number; energy: number; focus: number | null; sleepHours: number | null }>;
     driftScores: Array<{ score: number; level: RiskLevel; components: Record<string, unknown> | null; computedAt: string }>;
     sessions: Array<{ id: string; scheduledAt: string; status: string; type: string }>;
     notShared: string[];
@@ -598,9 +605,11 @@ export interface PatientDetailResponse {
 export interface JournalEntry {
     id: string;
     createdAt: string;
+    /** Empty string when the patient saved an entry with tags, emotions or mood only. */
     content: string;
     mood: number | null;
     tags: string[];
+    emotions?: string[];
 }
 
 export interface AssessmentListItem {

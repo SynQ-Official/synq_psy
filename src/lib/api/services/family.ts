@@ -6,6 +6,8 @@ import { FAMILY_PERMISSION_KEYS, type FamilyPermission, type FamilyPermissions, 
 // Client-safe types and constants live in family-types; re-exported so existing server imports keep working.
 export * from "@/lib/api/family-types";
 
+/** A reject of a request sent from autonomy answers the child's AUTONOMOUS state (no request fields). */
+export type FamilyRejectAnswer = { data: FamilyRequest } | { data: { id: string; status: "AUTONOMOUS"; caregiverStrain: null } };
 export interface FamilyRequest {
   id: string;
   status: FamilyStatus;
@@ -69,7 +71,7 @@ export const familyApi = {
   listFamilyRequests: (status?: FamilyStatus) => apiClient<{ data: FamilyRequest[]; meta: { pending: number } }>(`${base}${queryString({ status })}`),
   getFamilyRequest: (id: string) => apiClient<{ data: FamilyRequest }>(`${base}/${id}`),
   approveFamilyRequest: (id: string, input: ApproveFamilyInput) => post<{ data: FamilyRequest }>(`${base}/${id}/approve`, input),
-  rejectFamilyRequest: (id: string, version: number, reason: string) => post<{ data: FamilyRequest }>(`${base}/${id}/reject`, { version, reason }),
+  rejectFamilyRequest: (id: string, version: number, reason: string) => post<FamilyRejectAnswer>(`${base}/${id}/reject`, { version, reason }),
   suspendFamilyAccess: (id: string, version: number, reason: string) => post<{ data: FamilyRequest }>(`${base}/${id}/suspend`, { version, reason }),
   reinstateFamilyAccess: (id: string, version: number) => post<{ data: FamilyRequest }>(`${base}/${id}/reinstate`, { version }),
   revokeFamilyAccess: (id: string, version: number, reason: string) => post<{ data: FamilyRequest }>(`${base}/${id}/revoke`, { version, reason }),

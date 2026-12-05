@@ -311,16 +311,6 @@ img, svg, canvas { max-width: 100%; }
 @keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -48%) scale(0.98); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 
 
-@keyframes logo-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
-}
-
-@keyframes logo-shadow {
-  0%, 100% { transform: translateX(-50%) scaleX(1); opacity: 0.6; }
-  50% { transform: translateX(-50%) scaleX(0.8); opacity: 0.35; }
-}
-
 /* ═════ RTL ═════ */
 /* Directional icons point the reading way. Tailwind v4 moves/rotates with the `translate`/`rotate` properties, so this transform composes with them. */
 [dir="rtl"] :is(.lucide-chevron-right, .lucide-chevron-left, .lucide-chevrons-right, .lucide-chevrons-left, .lucide-arrow-right, .lucide-arrow-left, .lucide-arrow-up-right, .lucide-arrow-up-left, .lucide-panel-left-close, .lucide-panel-left-open, .lucide-corner-down-left, .lucide-log-out) {

@@ -6,7 +6,7 @@ export const auth = {
     reset: { title: "Reset password", description: "Choose a new password for your SynQ clinician account." },
     license: { title: "Licence review", description: "Correct and resubmit a rejected clinician licence." },
   },
-  layout: { home: "SynQ sign in", workspace: "SynQ Clinician workspace", secure: "Secure, audited access", promise: "Your clinical judgement leads. SynQ helps you stay close to every patient." },
+  layout: { home: "SynQ sign in", workspace: "SynQ Clinician workspace", secure: "Secure, audited access", promise: "Your clinical judgement leads. SynQ helps you stay close to every patient.", points: { followUp: "Follow each patient between sessions", reports: "Clinical reports ready to share", security: "Two-factor protection on every account" } },
   field: { optional: "(optional)", showPassword: "Show password", hidePassword: "Hide password" },
   email: { label: "Email", required: "Enter your work email.", invalid: "Enter a valid email address." },
   backToSignIn: "Back to sign in",

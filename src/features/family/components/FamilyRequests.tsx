@@ -401,14 +401,16 @@ function CaregiverStrainSection({ request: r }: { request: FamilyRequest }) {
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
-  const reload = useCallback(async () => {
-    try {
-      setAlerts(unwrap(await loadChildStrainAlerts(r.child.id)));
-      setLoadError(false);
-    } catch {
-      setLoadError(true);
-    }
-  }, [r.child.id]);
+  const reload = useCallback(
+    () =>
+      loadChildStrainAlerts(r.child.id)
+        .then((result) => {
+          setAlerts(unwrap(result));
+          setLoadError(false);
+        })
+        .catch(() => setLoadError(true)),
+    [r.child.id],
+  );
   useEffect(() => { void reload(); }, [reload]);
 
   const act = async (run: () => Promise<unknown>, success: string) => {

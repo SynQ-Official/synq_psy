@@ -190,9 +190,11 @@ export interface CaseloadItem {
     firstName: string;
     lastName: string | null;
     lastActivityAt: string | null;
-    trafficLight: TrafficLight;
+    /** null when the patient does not share mood and sleep with you. */
+    trafficLight: TrafficLight | null;
     previousTrafficLight: TrafficLight | null;
-    riskLevel: RiskLevel;
+    /** null when the patient does not share mood and sleep with you. */
+    riskLevel: RiskLevel | null;
     driftScore: number | null;
     driftLevel: RiskLevel | null;
     openAlertCount: number;
@@ -241,7 +243,8 @@ export interface WeeklyReport {
     weekStart: string;
     weekEnd: string;
     status: string;
-    trafficLight: TrafficLight;
+    /** null when the patient does not share mood and sleep with you. */
+    trafficLight: TrafficLight | null;
     previousTrafficLight: TrafficLight | null;
     headline: string | null;
     metrics: Record<string, unknown>;
@@ -256,6 +259,8 @@ export interface WeeklyReport {
     escalatedAt: string | null;
     acknowledgedBy?: { id: string; firstName: string; lastName: string; clinicalRole: ClinicianRole } | null;
     notes?: { id: string; title: string | null; content: string; createdAt: string }[];
+    /** Clinician-note versions, oldest first. Only the single-report endpoint sends it. */
+    noteHistory?: { note: string; createdAt: string | null; author: { firstName: string; lastName: string } | null }[];
 }
 
 /** Comfort sounds for one patient. `required` is true on the psychosis track: the patient sees nothing until `active`. */
@@ -495,11 +500,38 @@ export interface ConfirmedDiagnosis {
     confirmedAt: string;
 }
 
+/** One mood / energy / focus / sleep block of the monthly check-in report (the longitudinal engine's DailyReport). */
+export interface MonthlyMetricBlock {
+    n: number;
+    mean: number | null;
+    min: number | null;
+    max: number | null;
+    delta_vs_baseline: number | null;
+    trend: { status: string; against: 'previous_week' | 'rest_of_month' };
+    lower_days: number;
+    higher_days?: number;
+    sustained: { start: string; end: string; length: number } | null;
+    sustained_high?: { start: string; end: string; length: number } | null;
+}
+
+/** The monthly check-in report the patient sees, read by the clinician (only the fields the portal shows). */
+export interface MonthlyCheckinReport {
+    period: { start: string; end: string; days: number };
+    availability: { checkins: number; days: number; rate: number };
+    status: 'ok' | 'insufficient_data';
+    goals: { created: number; completed: number; partial: number; missed: number; completion_rate: number | null };
+    /** Sleep is null when the patient does not share it. */
+    metrics: Record<'mood' | 'energy' | 'focus', MonthlyMetricBlock> & { sleep: MonthlyMetricBlock | null };
+    elevated_short_sleep?: { start: string; end: string; length: number } | null;
+    data_limitations: string[];
+}
+
 export interface LifeChartResponse {
     period: { from: string; to: string };
     /** Daily check-ins on the patient's own 1-5 scale; sleep is null when the patient does not share it. */
     /** Focus is null on a check-in made without it (the patient's repair path): shown as not answered, never 0. */
-    checkins: Array<{ date: string; mood: number; energy: number; focus: number | null; sleepHours: number | null }>;
+    /** A field the patient does not share comes back null. */
+    checkins: Array<{ date: string; mood: number | null; energy: number | null; focus: number | null; sleepHours: number | null }>;
     driftScores: Array<{ score: number; level: RiskLevel; components: Record<string, unknown> | null; computedAt: string }>;
     sessions: Array<{ id: string; scheduledAt: string; status: string; type: string }>;
     notShared: string[];
@@ -588,6 +620,8 @@ export interface PatientDetailResponse {
         /** Care pathway set by a clinician (not a diagnosis); null until one is assigned. */
         assignedTrack: 'ADHD' | 'BIPOLAR' | 'SCHIZOPHRENIA' | null;
         assignedTrackAt: string | null;
+        /** The 30-day confirmation lapsed: shared data is withheld until the patient confirms again. */
+        sharingReconfirmRequired?: boolean;
         /** What the patient agreed to share with this clinician. Absent on older responses. */
         sharing?: PatientSharing;
         lastSessionAt: string | null;
@@ -605,11 +639,12 @@ export interface PatientDetailResponse {
 export interface JournalEntry {
     id: string;
     createdAt: string;
-    /** Empty string when the patient saved an entry with tags, emotions or mood only. */
-    content: string;
+    /** Clinicians only receive the feeling: never the patient's written text or tags. */
     mood: number | null;
-    tags: string[];
     emotions?: string[];
+    /** Present on FLAGGED_EXCERPTS sharing only. */
+    excerptId?: string;
+    source?: string;
 }
 
 export interface AssessmentListItem {
@@ -674,6 +709,8 @@ export interface PsychologistNote {
     content: string;
     createdAt: string;
     updatedAt?: string;
+    /** True when a colleague wrote it while this clinician covers them: read only here (MP-05). */
+    readOnly?: boolean;
 }
 
 export interface SessionListItem {
@@ -798,7 +835,7 @@ export interface CreatePatientDto {
     nickname?: string;
     language?: PatientLanguage;
     phoneNumber?: string;
-    birthDate?: string;
+    birthDate: string;
     gender?: PatientGender;
     country?: string;
     track?: ClinicalTrack;

@@ -7,6 +7,14 @@ export async function acknowledgeWeeklyReportAction(reportId: string) {
   return toResult(() => psychologistApi.acknowledgeWeeklyReport(reportId));
 }
 
+export async function getWeeklyReportAction(reportId: string) {
+  return toResult(() => psychologistApi.getWeeklyReport(reportId));
+}
+
+export async function releaseWeeklyReportAction(reportId: string) {
+  return toResult(() => psychologistApi.releaseWeeklyReport(reportId));
+}
+
 export async function annotateWeeklyReportAction(reportId: string, note: string) {
   return toResult(() => psychologistApi.annotateWeeklyReport(reportId, note));
 }

@@ -94,6 +94,7 @@ export const patientCreate = {
     nicknameMax: "Use at most 30 characters.",
     nicknameChars: "Letters, numbers, spaces, . _ - only.",
     phoneInvalid: "Enter a valid phone number, e.g. +216 12 345 678.",
+    birthRequired: "Enter the birth date.",
     birthFormat: "Enter a valid date.",
     birthFuture: "Birth date cannot be in the future.",
     birthInvalid: "Enter a valid birth date.",

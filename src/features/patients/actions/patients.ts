@@ -3,6 +3,7 @@
 import { toResult, type ActionResult } from "@/lib/api/action-result";
 import { canCreatePatients } from "@/features/patients/lib/create-patient";
 import { isInvitationFilter } from "@/features/patients/lib/invitations";
+import { isValidMonth } from "@/features/patients/lib/monthly-report";
 import { ApiError } from "@/lib/api/errors";
 import { psychologistApi, type CreateInvitationDto, type CreatePatientDto, type PatientInvitationFilter } from "@/lib/api/psychologist";
 
@@ -12,6 +13,17 @@ export async function searchPatientsServer(search: string) {
 
 export async function getLifeChartServer(patientId: string, from?: string, to?: string) {
   return toResult(() => psychologistApi.getLifeChart(patientId, { from, to }));
+}
+
+const PATIENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The monthly check-in report, read on demand. The ids and month go into a backend URL, so they are checked first. */
+export async function getMonthlyReportServer(patientId: string, year: number, month: number) {
+  return toResult(async () => {
+    if (!PATIENT_ID.test(patientId)) throw new ApiError("Unknown patient.", 404, "PATIENT_NOT_FOUND");
+    if (!isValidMonth({ year, month })) throw new ApiError("Invalid month.", 422, "VALIDATION_ERROR");
+    return (await psychologistApi.getMonthlyReport(patientId, year, month)).data;
+  });
 }
 
 /** Refuses before the request leaves this server when the signed-in role can't add patients; the backend re-checks anyway. */

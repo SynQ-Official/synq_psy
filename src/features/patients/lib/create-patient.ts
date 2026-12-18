@@ -64,8 +64,9 @@ function accountDetailErrors(v: AccountDetails, t: T): { path: keyof AccountDeta
     if (message) errors.push({ path: "nickname", message });
   }
   if (v.phoneNumber !== "" && !PHONE.test(v.phoneNumber.trim())) errors.push({ path: "phoneNumber", message: t("patientCreate.errors.phoneInvalid") });
-  if (v.birthDate !== "") {
-    const message = !DATE.test(v.birthDate) ? t("patientCreate.errors.birthFormat")
+  {
+    const message = v.birthDate === "" ? t("patientCreate.errors.birthRequired")
+      : !DATE.test(v.birthDate) ? t("patientCreate.errors.birthFormat")
       : parseCalendarDate(v.birthDate) === null ? t("patientCreate.errors.birthInvalid")
         : v.birthDate > todayIso() ? t("patientCreate.errors.birthFuture")
           : v.birthDate < "1900-01-01" ? t("patientCreate.errors.birthInvalid")
@@ -131,7 +132,7 @@ export function buildRequest(values: CreatePatientInput): CreateRequest {
       ...(track && { track }),
       ...(text(values.nickname) && { nickname: text(values.nickname) }),
       ...(text(values.phoneNumber) && { phoneNumber: text(values.phoneNumber) }),
-      ...(values.birthDate && { birthDate: values.birthDate }),
+      birthDate: values.birthDate,
       ...(values.gender && { gender: values.gender }),
       ...(text(values.country) && { country: text(values.country) }),
     },

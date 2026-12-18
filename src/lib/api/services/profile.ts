@@ -1,5 +1,5 @@
 import { apiClient } from "@/lib/api/api-client";
-import type { Colleague, DashboardResponse, PsychologistNotification, PsychologistProfile, UpdatePsychologistDto } from "@/lib/api/psychologist-types";
+import type { Colleague, PsychologistNotification, PsychologistProfile, UpdatePsychologistDto } from "@/lib/api/psychologist-types";
 
 export const profileApi = {
   getMe: () => apiClient<PsychologistProfile>("/v1/psychologist/me"),
@@ -9,7 +9,6 @@ export const profileApi = {
       method: "PATCH",
       body: JSON.stringify(dto),
     }),
-  getDashboard: () => apiClient<DashboardResponse>("/v1/psychologist/dashboard"),
   getColleagues: () => apiClient<{ data: Colleague[] }>("/v1/psychologist/colleagues"),
 
   listNotifications: () => apiClient<{ data: PsychologistNotification[] }>("/v1/psychologist/notifications"),

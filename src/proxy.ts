@@ -9,7 +9,7 @@ import { ACCESS_COOKIE_OPTIONS, REFRESH_COOKIE_OPTIONS, refreshSession } from "@
  * the render and the browser. Authorization itself stays on the backend.
  */
 export async function proxy(request: NextRequest) {
-  if (request.cookies.has(TOKEN_COOKIE) || request.cookies.has(LEGACY_TOKEN_COOKIE)) return NextResponse.next();
+  if (request.cookies.has(TOKEN_COOKIE)) return NextResponse.next();
 
   const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
   if (!refreshToken) return NextResponse.next(); // the dashboard layout redirects to /signin

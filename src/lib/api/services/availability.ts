@@ -3,7 +3,6 @@ import type {
   AvailabilityPeriod,
   AvailabilityPeriodInput,
   AvailabilityPeriodResult,
-  AvailabilityPeriodUpdate,
   AvailabilityRule,
   AvailabilityRuleInput,
   AvailabilityView,
@@ -25,13 +24,9 @@ export const availabilityApi = {
 
   getAvailability: () => apiClient<AvailabilityView>(availability),
   createAvailabilityRule: (dto: AvailabilityRuleInput) => apiClient<AvailabilityRule>(`${availability}/rules`, { method: "POST", body: JSON.stringify(dto) }),
-  updateAvailabilityRule: (ruleId: string, dto: Partial<AvailabilityRuleInput>) =>
-    apiClient<AvailabilityRule>(`${availability}/rules/${ruleId}`, { method: "PATCH", body: JSON.stringify(dto) }),
   deleteAvailabilityRule: (ruleId: string) => apiClient<{ id: string; deleted: boolean }>(`${availability}/rules/${ruleId}`, { method: "DELETE" }),
   createAvailabilityPeriod: (dto: AvailabilityPeriodInput) =>
     apiClient<AvailabilityPeriodResult>(`${availability}/periods`, { method: "POST", body: JSON.stringify(dto) }),
-  updateAvailabilityPeriod: (periodId: string, dto: AvailabilityPeriodUpdate) =>
-    apiClient<AvailabilityPeriodResult>(`${availability}/periods/${periodId}`, { method: "PATCH", body: JSON.stringify(dto) }),
   /** Cancels (the backend keeps the period as history). */
   cancelAvailabilityPeriod: (periodId: string) => apiClient<AvailabilityPeriod>(`${availability}/periods/${periodId}`, { method: "DELETE" }),
 };

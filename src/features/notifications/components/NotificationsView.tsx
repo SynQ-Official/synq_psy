@@ -16,6 +16,7 @@ import { ChartEmpty } from "@/features/dashboard/components/overview/cards";
 import { bucketByDay, windowDelta } from "@/features/dashboard/lib/metrics";
 import { useNow } from "@/hooks/use-now";
 import { useI18n } from "@/i18n/I18nProvider";
+import { serverText } from "@/i18n/server-text";
 import { DATE_LOCALES } from "@/i18n/format";
 import type { Locale } from "@/i18n/config";
 import type { TKey } from "@/i18n/messages";
@@ -236,8 +237,8 @@ export function NotificationsView({ initialNotifications }: { initialNotificatio
                               <cat.icon size={15} />
                             </span>
                             <button type="button" onClick={() => open(item)} className="min-w-0 flex-1 cursor-pointer text-start after:absolute after:inset-0">
-                              <span className={cn("block truncate text-[13px]", item.read ? "text-slate-600" : "font-semibold text-slate-900")}>{item.title}</span>
-                              {item.message && <span className="block truncate text-xs text-slate-500">{item.message}</span>}
+                              <span className={cn("block truncate text-[13px]", item.read ? "text-slate-600" : "font-semibold text-slate-900")}>{serverText(item.title, locale)}</span>
+                              {item.message && <span className="block truncate text-xs text-slate-500">{serverText(item.message, locale)}</span>}
                               <span className="block text-xs text-slate-500">
                                 {t(cat.labelKey)} · <time suppressHydrationWarning dateTime={item.createdAt} title={format(new Date(item.createdAt), "MMM d, yyyy · HH:mm", { locale: dateLocale })}>{formatDistanceToNowStrict(new Date(item.createdAt), { addSuffix: true, locale: dateLocale })}</time>
                               </span>

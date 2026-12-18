@@ -14,6 +14,7 @@ import type {
   JournalEntry,
   JournalListQueryDto,
   LifeChartResponse,
+  MonthlyCheckinReport,
   PaginatedResponse,
   PatientDateRangeQueryDto,
   PatientDetailResponse,
@@ -30,6 +31,8 @@ export const patientsApi = {
   getLifeChart: (patientId: string, filters?: PatientDateRangeQueryDto) =>
     apiClient<LifeChartResponse>(`/v1/psychologist/patients/${patientId}/life-chart${queryString(filters)}`),
   getConsent: (patientId: string) => apiClient<ConsentResponse>(`/v1/psychologist/patients/${patientId}/consent`),
+  getMonthlyReport: (patientId: string, year: number, month: number) =>
+    apiClient<{ data: MonthlyCheckinReport }>(`/v1/psychologist/patients/${patientId}/reports/monthly${queryString({ year, month })}`),
   getCaseload: (filters?: CaseloadQuery) => apiClient<PaginatedResponse<CaseloadItem>>(`/v1/psychologist/caseload${queryString(filters)}`),
 
   /** Never retried: a repeated call is refused with 409 ACCOUNT_EXISTS (or, for an invitation, cancels the previous link). */

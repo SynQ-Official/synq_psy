@@ -110,6 +110,7 @@ export const progress: Shape<typeof en> = {
     emptyHint: "Commencez par un modèle SOAP, DAP ou d'évaluation du risque.",
     noMatch: "Aucune note ne correspond à « {query} ».",
     edited: "modifiée {when}",
+    readOnly: "Note d'un confrère, lecture seule",
     delete: "Supprimer la note",
     deleteTitle: "Supprimer cette note ?",
     deleteDescription: "« {title} » sera définitivement retirée du dossier.",

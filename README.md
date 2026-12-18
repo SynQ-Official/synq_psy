@@ -85,6 +85,7 @@ Create a `.env.local` file in the project root when the API is not on the defaul
 | Variable | Default | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_API_URL` | `http://localhost:5000` | Base URL of the SynQ API, without a trailing slash |
+| `NEXT_PUBLIC_REALTIME_URL` | origin of `NEXT_PUBLIC_API_URL` | Origin of the socket.io live channel, if it is not the API origin (only the origin is used) |
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:5000

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { setAuthCookies } from "@/lib/api/api-client";
-import { API_BASE, LEGACY_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, TOKEN_COOKIE } from "@/lib/api/config";
+import { API_BASE, REFRESH_TOKEN_COOKIE, TOKEN_COOKIE } from "@/lib/api/config";
 import { refreshSession } from "@/lib/api/refresh";
 
 /** Same-origin live stream: relays the API's event stream with the clinician token from the httpOnly cookie. */
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     });
 
   try {
-    const token = store.get(TOKEN_COOKIE)?.value ?? store.get(LEGACY_TOKEN_COOKIE)?.value;
+    const token = store.get(TOKEN_COOKIE)?.value;
     let res = token ? await open(token) : null;
     if (!res || res.status === 401) {
       const refreshToken = store.get(REFRESH_TOKEN_COOKIE)?.value;

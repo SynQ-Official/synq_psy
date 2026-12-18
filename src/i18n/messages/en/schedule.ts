@@ -215,6 +215,7 @@ export const schedule = {
       saveFailed: "Unable to save coverage",
       shiftCancelled: "Shift cancelled",
       cancelFailed: "Unable to cancel this shift",
+      forbidden: "You are not allowed to arrange this cover. Ask the clinic lead or the SynQ team.",
     },
     kpi: {
       onCallLabel: "On call now",

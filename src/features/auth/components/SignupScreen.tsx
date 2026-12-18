@@ -19,7 +19,8 @@ import { useI18n } from "@/i18n/I18nProvider";
 import type { T } from "@/i18n/server";
 import { cn } from "@/lib/utils";
 
-const ROLES: readonly ClinicianRole[] = ["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE", "CARE_COORDINATOR"];
+// CARE_COORDINATOR is not self-signup: an admin creates coordinators (G-22a).
+const ROLES: readonly ClinicianRole[] = ["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE"];
 
 const AUTHORITIES: readonly PsychologistRegisterDto["authority"][] = ["DOH_ABU_DHABI", "DHA", "MOHAP", "OTHER"];
 
@@ -40,7 +41,7 @@ function makeSignupSchema(t: T) {
       authority: z.enum(["DOH_ABU_DHABI", "DHA", "MOHAP", "OTHER"]),
       authorityName: z.string().trim().optional(),
       licenseNumber: z.string().trim().min(1, t("auth.signup.licenseRequired")),
-      clinicalRole: z.enum(["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE", "CARE_COORDINATOR"]),
+      clinicalRole: z.enum(["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE"]),
       termsAccepted: mustAccept(t("auth.signup.termsRequired")),
       safetyAlertsAccepted: mustAccept(t("auth.signup.safetyRequired")),
       monitoringNoticeAccepted: mustAccept(t("auth.signup.monitoringRequired")),

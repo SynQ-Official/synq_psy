@@ -33,6 +33,7 @@ export const alerts = {
     clear: "Clear filters",
   },
   list: { label: "Alerts", patientFallback: "Patient" },
+  pagination: { label: "Page {page} of {totalPages}", previous: "Previous", next: "Next" },
   detail: {
     escalation: "Escalation level {level}",
     closed: "This alert is closed.",

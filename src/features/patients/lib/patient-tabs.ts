@@ -1,6 +1,7 @@
 export const PATIENT_TABS = [
   "overview",
   "life-chart",
+  "monthly",
   "assessments",
   "medications",
   "thresholds",

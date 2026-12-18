@@ -218,6 +218,7 @@ export const schedule: Shape<typeof en> = {
       saveFailed: "Impossible d'enregistrer le remplacement",
       shiftCancelled: "Créneau annulé",
       cancelFailed: "Impossible d'annuler ce créneau",
+      forbidden: "Vous n'êtes pas autorisé à organiser ce remplacement. Demandez au responsable de clinique ou à l'équipe SynQ.",
     },
     kpi: {
       onCallLabel: "D'astreinte maintenant",

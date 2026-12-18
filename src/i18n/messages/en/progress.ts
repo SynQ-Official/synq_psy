@@ -103,6 +103,7 @@ export const progress = {
     emptyHint: "Start with a SOAP, DAP or risk-review template.",
     noMatch: "No notes match “{query}”.",
     edited: "edited {when}",
+    readOnly: "Colleague's note, read only",
     delete: "Delete note",
     deleteTitle: "Delete this note?",
     deleteDescription: "“{title}” will be permanently removed from the record.",

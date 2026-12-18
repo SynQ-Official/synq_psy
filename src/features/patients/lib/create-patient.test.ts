@@ -10,7 +10,7 @@ const t: T = (key, vars) => translate(MESSAGES.en, "en", key, vars);
 const schema = makeCreatePatientSchema(t);
 const MINOR = "SynQ adult accounts are for people aged 18 and over. For a child or teenager, use the family flow (parent-led account).";
 
-const valid = (over: Partial<CreatePatientInput> = {}): CreatePatientInput => ({ ...EMPTY_VALUES, email: "qa.patient@example.com", pathway: "MIRA", ...over });
+const valid = (over: Partial<CreatePatientInput> = {}): CreatePatientInput => ({ ...EMPTY_VALUES, email: "qa.patient@example.com", pathway: "MIRA", birthDate: "1990-04-12", ...over });
 const issues = (values: CreatePatientInput) => {
   const res = schema.safeParse(values);
   return res.success ? {} : Object.fromEntries([...res.error.issues].reverse().map((i) => [i.path[0], i.message]));
@@ -18,6 +18,10 @@ const issues = (values: CreatePatientInput) => {
 
 describe("create patient — validation", () => {
   it("accepts the minimum (email and a decided pathway)", () => expect(issues(valid())).toEqual({}));
+  it("requires a birth date on a direct account", () => {
+    expect(issues(valid({ method: "account", birthDate: "" })).birthDate).toBe("Enter the birth date.");
+    expect(issues(valid({ method: "invitation", birthDate: "" }))).toEqual({});
+  });
   it("requires an email", () => expect(issues(valid({ email: "  " })).email).toMatch(/Enter the patient/));
   it("rejects an invalid email", () => expect(issues(valid({ email: "not-an-email" })).email).toMatch(/valid email/));
   it("rejects an invalid phone, accepts the backend's formats (account)", () => {
@@ -90,7 +94,7 @@ describe("create patient — request payload", () => {
   });
   it("account: sends filled optional fields only, trimmed", () => {
     const req = buildRequest(valid({ method: "account", email: " qa@example.com ", nickname: " Sam ", gender: "OTHER", language: "AR" }));
-    expect(req).toEqual({ method: "account", dto: { email: "qa@example.com", language: "AR", nickname: "Sam", gender: "OTHER" } });
+    expect(req).toEqual({ method: "account", dto: { email: "qa@example.com", language: "AR", birthDate: "1990-04-12", nickname: "Sam", gender: "OTHER" } });
     expect(JSON.stringify(req)).not.toMatch(/psychologist|clinician|password/i);
   });
 });

@@ -4,12 +4,12 @@ import { useMemo, useState } from "react";
 import { format } from "date-fns";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
-import { ArrowRight, Check, ChevronDown, Download, FileText, MessageSquareText } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Download, FileText, History, MessageSquareText, Send } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { WeeklyReport } from "@/lib/api/psychologist";
-import { acknowledgeWeeklyReportAction, addReportPrivateNoteAction, annotateWeeklyReportAction } from "@/features/reports/actions/weekly-reports";
+import { acknowledgeWeeklyReportAction, addReportPrivateNoteAction, annotateWeeklyReportAction, getWeeklyReportAction, releaseWeeklyReportAction } from "@/features/reports/actions/weekly-reports";
 import { exportWeeklyReportAction } from "@/features/clinical/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -39,12 +39,16 @@ const TRAFFIC_LABEL_KEYS = {
   RED: "common.traffic.RED",
   AMBER: "common.traffic.AMBER",
   GREEN: "common.traffic.GREEN",
-} as const satisfies Record<WeeklyReport["trafficLight"], TKey>;
+} as const satisfies Record<NonNullable<WeeklyReport["trafficLight"]>, TKey>;
+
+// A report with no shared mood and sleep has no light: it sorts after every real one.
+const rankOf = (report: WeeklyReport) => (report.trafficLight ? TRAFFIC_META[report.trafficLight].rank : Object.keys(TRAFFIC_META).length);
 
 const buildNoteSchema = (t: Translate) => z.object({ content: z.string().trim().min(3, t("documentation.reports.note.tooShort")) });
 type NoteValues = z.infer<ReturnType<typeof buildNoteSchema>>;
 
-const isReviewed = (report: WeeklyReport) => report.status === "RELEASED" || Boolean(report.acknowledgedAt);
+// Only a released report is visible to the patient: an acknowledged one still needs its publish step.
+const isReleased = (report: WeeklyReport) => report.status === "RELEASED";
 const humanize = (key: string) => key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
 
 function formatValue(value: unknown, t: Translate) {
@@ -66,16 +70,17 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
   const noteSchema = useMemo(() => buildNoteSchema(t), [t]);
   const [reports, setReports] = useState(initialReports);
   const linked = initialReportId ? initialReports.find((report) => report.id === initialReportId) : undefined;
-  const [filter, setFilter] = useState<Filter>(linked ? (isReviewed(linked) ? "reviewed" : "pending") : "pending");
+  const [filter, setFilter] = useState<Filter>(linked ? (isReleased(linked) ? "reviewed" : "pending") : "pending");
   const [expanded, setExpanded] = useState<string | null>(linked?.id ?? null);
   const [busy, setBusy] = useState<string | null>(null);
   const [noteReport, setNoteReport] = useState<WeeklyReport | null>(null);
   const [noteKind, setNoteKind] = useState<"private" | "patient">("private");
+  const [history, setHistory] = useState<{ reportId: string; entries: NonNullable<WeeklyReport["noteHistory"]> } | null>(null);
   const noteForm = useForm<NoteValues>({ resolver: zodResolver(noteSchema), defaultValues: { content: "" } });
 
   const summary = useMemo(() => {
     const count = (light: WeeklyReport["trafficLight"]) => reports.filter((report) => report.trafficLight === light).length;
-    const reviewed = reports.filter(isReviewed).length;
+    const reviewed = reports.filter(isReleased).length;
     return {
       total: reports.length,
       priority: count("RED"),
@@ -87,7 +92,7 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
         reports.reduce<Record<string, { week: string; start: string; RED: number; AMBER: number; GREEN: number }>>((acc, report) => {
           const key = report.weekStart.slice(0, 10);
           acc[key] ??= { week: format(new Date(report.weekStart), t("documentation.dates.monthDay"), { locale: DATE_LOCALES[locale] }), start: key, RED: 0, AMBER: 0, GREEN: 0 };
-          acc[key][report.trafficLight] += 1;
+          if (report.trafficLight) acc[key][report.trafficLight] += 1;
           return acc;
         }, {}),
       )
@@ -99,11 +104,11 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
   const queue = useMemo(
     () =>
       reports
-        .filter((report) => (filter === "all" ? true : filter === "pending" ? !isReviewed(report) : isReviewed(report)))
+        .filter((report) => (filter === "all" ? true : filter === "pending" ? !isReleased(report) : isReleased(report)))
         .sort(
           (a, b) =>
-            Number(isReviewed(a)) - Number(isReviewed(b)) ||
-            TRAFFIC_META[a.trafficLight].rank - TRAFFIC_META[b.trafficLight].rank ||
+            Number(isReleased(a)) - Number(isReleased(b)) ||
+            rankOf(a) - rankOf(b) ||
             b.weekStart.localeCompare(a.weekStart),
         ),
     [reports, filter],
@@ -123,13 +128,43 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
     }
   };
 
-  const exportReport = async (reportId: string) => {
+  const publish = async (reportId: string) => {
+    setBusy(reportId);
     try {
-      await unwrapped(exportWeeklyReportAction)(reportId);
+      replace(await unwrapped(releaseWeeklyReportAction)(reportId));
+      toast.success(t("documentation.reports.toast.published"));
+    } catch (error) {
+      toast.error(errorMessage(error, t("documentation.reports.toast.publishFailed")));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const exportReport = async (report: WeeklyReport) => {
+    try {
+      const { html } = await unwrapped(exportWeeklyReportAction)(report.id);
+      const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `rapport-${report.weekStart.slice(0, 10)}.html`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1_000);
       toast.success(t("documentation.reports.toast.exported"));
-      window.print();
     } catch (error) {
       toast.error(errorMessage(error, t("documentation.reports.toast.exportFailed")));
+    }
+  };
+
+  const toggleHistory = async (report: WeeklyReport) => {
+    if (history?.reportId === report.id) {
+      setHistory(null);
+      return;
+    }
+    try {
+      const loaded = await unwrapped(getWeeklyReportAction)(report.id);
+      setHistory({ reportId: report.id, entries: loaded.noteHistory ?? [] });
+    } catch (error) {
+      toast.error(errorMessage(error, t("documentation.reports.toast.historyFailed")));
     }
   };
 
@@ -144,6 +179,7 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
     try {
       if (noteKind === "patient") {
         replace(await unwrapped(annotateWeeklyReportAction)(noteReport.id, values.content));
+        setHistory((current) => (current?.reportId === noteReport.id ? null : current));
       } else {
         const created = await unwrapped(addReportPrivateNoteAction)(noteReport.userId, noteReport.id, values.content);
         replace({ ...noteReport, notes: [{ id: created.id, title: created.title, content: values.content, createdAt: created.createdAt }, ...(noteReport.notes ?? [])] });
@@ -195,9 +231,9 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
               {queue.map((report) => {
                 const open = expanded === report.id;
                 const alerts = reportAlerts(report);
-                const reviewed = isReviewed(report);
+                const released = isReleased(report);
                 return (
-                  <li key={report.id} className={cn("dashboard-card overflow-hidden", report.trafficLight === "RED" && !reviewed && "border-red-200")}>
+                  <li key={report.id} className={cn("dashboard-card overflow-hidden", report.trafficLight === "RED" && !released && "border-red-200")}>
                     <button
                       type="button"
                       onClick={() => setExpanded(open ? null : report.id)}
@@ -205,20 +241,20 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                       aria-controls={`report-${report.id}`}
                       className="flex w-full cursor-pointer items-center gap-3 p-4 text-start transition-colors hover:bg-slate-50/60 sm:gap-4"
                     >
-                      <span aria-hidden className="h-10 w-1 shrink-0 rounded-full" style={{ background: TRAFFIC_META[report.trafficLight].color }} />
+                      <span aria-hidden className="h-10 w-1 shrink-0 rounded-full" style={{ background: report.trafficLight ? TRAFFIC_META[report.trafficLight].color : "#cbd5e1" }} />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-semibold text-slate-900">{report.user?.nickname ?? t("documentation.reports.card.patient")}</span>
-                          {report.previousTrafficLight && report.previousTrafficLight !== report.trafficLight ? (
+                          {report.trafficLight && report.previousTrafficLight && report.previousTrafficLight !== report.trafficLight ? (
                             <span className="flex items-center gap-1">
                               <TrafficLightBadge light={report.previousTrafficLight} className="opacity-60" />
                               <ArrowRight size={12} aria-label={t("documentation.reports.card.changedTo")} className="text-slate-400" />
                               <TrafficLightBadge light={report.trafficLight} />
                             </span>
-                          ) : (
+                          ) : report.trafficLight ? (
                             <TrafficLightBadge light={report.trafficLight} />
-                          )}
-                          {reviewed ? <Badge variant="success">{report.acknowledgedBy ? t("documentation.reports.card.validatedBy", { first: report.acknowledgedBy.firstName, last: report.acknowledgedBy.lastName }) : t("documentation.reports.card.released")}</Badge> : report.reminderSentAt ? <Badge variant="warning">{t("documentation.reports.card.reminder")}</Badge> : null}
+                          ) : null}
+                          {released ? <Badge variant="success">{report.acknowledgedBy ? t("documentation.reports.card.validatedBy", { first: report.acknowledgedBy.firstName, last: report.acknowledgedBy.lastName }) : t("documentation.reports.card.released")}</Badge> : report.status === "ACKNOWLEDGED" ? <Badge variant="info">{t("documentation.reports.card.acknowledged")}</Badge> : report.reminderSentAt ? <Badge variant="warning">{t("documentation.reports.card.reminder")}</Badge> : null}
                         </div>
                         <p className="mt-0.5 truncate text-[13px] text-slate-600">{report.headline || t("documentation.reports.card.headlineFallback")}</p>
                       </div>
@@ -300,7 +336,21 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                                 <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
                                   <p className="text-xs font-semibold text-slate-900">{t("documentation.reports.detail.forPatient")}</p>
                                   <p className="mt-1 whitespace-pre-line text-sm text-slate-700">{report.clinicianNote}</p>
-                                  <p className="mt-1 text-[11px] text-slate-500">{reviewed ? t("documentation.reports.detail.visible") : t("documentation.reports.detail.becomesVisible")}</p>
+                                  <p className="mt-1 text-[11px] text-slate-500">{released ? t("documentation.reports.detail.visible") : t("documentation.reports.detail.becomesVisible")}</p>
+                                  {history?.reportId === report.id && (
+                                    <ol className="mt-3 space-y-2 border-t border-slate-200/80 pt-3">
+                                      {history.entries.length === 0 && <li className="text-xs text-slate-500">{t("documentation.reports.history.empty")}</li>}
+                                      {history.entries.map((entry, index) => (
+                                        <li key={index} className="text-xs">
+                                          <span className="font-medium text-slate-700">
+                                            {entry.createdAt ? format(new Date(entry.createdAt), t("documentation.dates.monthDayYearTime"), dateFns) : t("documentation.reports.history.initial")}
+                                          </span>
+                                          {entry.author && <span className="text-slate-500"> · {entry.author.firstName} {entry.author.lastName}</span>}
+                                          <p className="mt-0.5 whitespace-pre-line text-sm text-slate-700">{entry.note}</p>
+                                        </li>
+                                      ))}
+                                    </ol>
+                                  )}
                                 </div>
                               )}
                               {(report.notes ?? []).map((note) => (
@@ -318,12 +368,22 @@ export function WeeklyReports({ initialReports, initialReportId }: { initialRepo
                             <Button size="sm" variant="ghost" onClick={() => openNote(report, "patient")}>
                               <MessageSquareText size={14} aria-hidden /> {report.clinicianNote ? t("documentation.reports.actions.editForPatient") : t("documentation.reports.actions.noteForPatient")}
                             </Button>
-                            <Button size="sm" variant="secondary" onClick={() => void exportReport(report.id)}>
-                              <Download size={14} aria-hidden /> {t("documentation.reports.actions.exportPdf")}
+                            {report.clinicianNote && (
+                              <Button size="sm" variant="ghost" onClick={() => void toggleHistory(report)}>
+                                <History size={14} aria-hidden /> {t("documentation.reports.actions.noteHistory")}
+                              </Button>
+                            )}
+                            <Button size="sm" variant="secondary" onClick={() => void exportReport(report)}>
+                              <Download size={14} aria-hidden /> {t("documentation.reports.actions.exportHtml")}
                             </Button>
-                            {!reviewed && (
+                            {report.status === "GENERATED" && (
                               <Button size="sm" loading={busy === report.id} onClick={() => void acknowledge(report.id)}>
                                 {busy !== report.id && <Check size={14} aria-hidden />} {t("documentation.reports.actions.acknowledge")}
+                              </Button>
+                            )}
+                            {report.status === "ACKNOWLEDGED" && (
+                              <Button size="sm" loading={busy === report.id} onClick={() => void publish(report.id)}>
+                                {busy !== report.id && <Send size={14} aria-hidden />} {t("documentation.reports.actions.publish")}
                               </Button>
                             )}
                           </div>

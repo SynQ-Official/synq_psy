@@ -22,6 +22,7 @@ import { bucketByDay, bucketSeriesByDay, windowDelta } from "@/features/dashboar
 import { useNow } from "@/hooks/use-now";
 import { useI18n } from "@/i18n/I18nProvider";
 import { DATE_LOCALES } from "@/i18n/format";
+import { alertTypeLabel, contextKeyLabel, contextValueLabel, serverText } from "@/i18n/server-text";
 import type { TKey } from "@/i18n/messages";
 import { cn } from "@/lib/utils";
 import { errorMessage, unwrapped } from "@/lib/api/action-result";
@@ -29,6 +30,9 @@ import { ResponsiveChart } from "@/components/ui/responsive-chart";
 
 type StatusFilter = "ALL" | Extract<AlertStatus, "OPEN" | "ACKNOWLEDGED" | "ESCALATED" | "RESOLVED">;
 type DurationUnit = "min" | "h" | "d";
+
+/** An open alert, or one a clinician could not resolve (ESCALATED), can be taken. */
+export const canAcknowledge = (status: AlertStatus) => status === "OPEN" || status === "ESCALATED";
 
 const RESOLUTIONS: Array<{ value: Exclude<AlertResolution, "UNRESOLVED">; icon: typeof Check }> = [
   { value: "GROUNDING_COMPLETED", icon: CheckCircle2 },
@@ -106,9 +110,18 @@ export function AlertsCenter({ initialData, initialStatus = "ALL", initialAlertI
     const fresh = initialData.data.filter((alert) => !seenAlerts.current.has(alert.id));
     fresh.forEach((alert) => {
       seenAlerts.current.add(alert.id);
-      if (alert.severity === "HIGH" || alert.severity === "CRITICAL") toast.warning(t("alerts.toast.newSevere", { severity: t(SEVERITY_KEYS[alert.severity]), title: alert.title }));
+      if (alert.severity === "HIGH" || alert.severity === "CRITICAL") toast.warning(t("alerts.toast.newSevere", { severity: t(SEVERITY_KEYS[alert.severity]), title: serverText(alert.title, locale) }));
     });
-  }, [initialData, t]);
+  }, [initialData, t, locale]);
+
+  // Pages are server-fetched: the page lives in the URL, keeping the status and open alert.
+  const goToPage = (page: number) => {
+    const params = new URLSearchParams();
+    if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (selectedId) params.set("alert", selectedId);
+    params.set("page", String(page));
+    router.push(`/dashboard/alerts?${params.toString()}`);
+  };
 
   const updateAlert = useCallback(
     (id: string, update: Partial<ClinicalAlert>) => setAlerts((current) => current.map((item) => (item.id === id ? { ...item, ...update } : item))),
@@ -295,7 +308,7 @@ export function AlertsCenter({ initialData, initialStatus = "ALL", initialAlertI
                       <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: closed ? "#cbd5e1" : RISK_META[alert.severity].color }} />
                       <span className="min-w-0 flex-1">
                         <span className="flex items-center justify-between gap-2">
-                          <span className={cn("truncate text-[13px]", alert.status === "OPEN" ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>{alert.title}</span>
+                          <span className={cn("truncate text-[13px]", alert.status === "OPEN" ? "font-semibold text-slate-900" : "font-medium text-slate-700")}>{serverText(alert.title, locale)}</span>
                           <time suppressHydrationWarning dateTime={alert.triggeredAt} className="shrink-0 text-[11px] text-slate-500">
                             {formatDistanceToNowStrict(new Date(alert.triggeredAt), { locale: dateLocale })}
                           </time>
@@ -333,6 +346,13 @@ export function AlertsCenter({ initialData, initialStatus = "ALL", initialAlertI
                 </motion.div>
               )}
             </AnimatePresence>
+          </div>
+        )}
+        {initialData.meta.totalPages > 1 && (
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-xs text-slate-500">
+            <Button size="sm" variant="secondary" disabled={initialData.meta.page <= 1} onClick={() => goToPage(initialData.meta.page - 1)}>{t("alerts.pagination.previous")}</Button>
+            <span>{t("alerts.pagination.label", { page: initialData.meta.page, totalPages: initialData.meta.totalPages })}</span>
+            <Button size="sm" variant="secondary" disabled={initialData.meta.page >= initialData.meta.totalPages} onClick={() => goToPage(initialData.meta.page + 1)}>{t("alerts.pagination.next")}</Button>
           </div>
         )}
       </section>
@@ -395,10 +415,10 @@ function AlertDetail({
           <RiskBadge level={alert.severity} />
           <Badge variant={ALERT_STATUS_META[alert.status].variant}>{t(STATUS_KEYS[alert.status])}</Badge>
           {alert.escalationLevel > 0 && <Badge variant="high">{t("alerts.detail.escalation", { level: alert.escalationLevel })}</Badge>}
-          <span className="text-xs text-slate-500">{humanize(alert.type)}</span>
+          <span className="text-xs text-slate-500">{alertTypeLabel(alert.type, locale) ?? humanize(alert.type)}</span>
         </div>
-        <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">{alert.title}</h2>
-        {alert.description && <p className="mt-1.5 text-sm leading-6 text-slate-600">{alert.description}</p>}
+        <h2 className="mt-3 text-lg font-semibold tracking-tight text-slate-900">{serverText(alert.title, locale)}</h2>
+        {alert.description && <p className="mt-1.5 text-sm leading-6 text-slate-600">{serverText(alert.description, locale)}</p>}
 
         {alert.patientCode && (
           <Link
@@ -424,8 +444,8 @@ function AlertDetail({
             <dl className="mt-2 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200/80 bg-slate-100">
               {Object.entries(alert.context).map(([key, value]) => (
                 <div key={key} className="bg-white px-3 py-2.5">
-                  <dt className="truncate text-[11px] capitalize text-slate-500">{humanize(key)}</dt>
-                  <dd className="tabular mt-0.5 truncate text-sm font-semibold text-slate-900">{typeof value === "object" ? JSON.stringify(value) : String(value)}</dd>
+                  <dt className="truncate text-[11px] capitalize text-slate-500">{contextKeyLabel(key, locale) ?? humanize(key)}</dt>
+                  <dd className="tabular mt-0.5 truncate text-sm font-semibold text-slate-900">{contextValueLabel(typeof value === "object" ? JSON.stringify(value) : String(value), locale)}</dd>
                 </div>
               ))}
             </dl>
@@ -467,7 +487,7 @@ function AlertDetail({
 
       {!closed ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">
-          {alert.status === "OPEN" && (
+          {canAcknowledge(alert.status) && (
             <Button size="sm" loading={pending} onClick={onAcknowledge}>
               {!pending && <Check size={14} aria-hidden />} {t("alerts.actions.acknowledge")}
             </Button>

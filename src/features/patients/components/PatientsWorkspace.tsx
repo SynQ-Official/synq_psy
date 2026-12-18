@@ -45,6 +45,7 @@ export type PatientsView = "directory" | "triage";
 interface PatientsWorkspaceProps {
   view: PatientsView;
   canAddPatient: boolean;
+  canSeeAssessments: boolean;
   summary: PaginatedResponse<CaseloadItem>;
   directory: PaginatedResponse<PatientListItem> | null;
   triage: PaginatedResponse<CaseloadItem> | null;
@@ -59,19 +60,19 @@ const STATUS_META: Record<PatientStatus, { labelKey: TKey; variant: "success" | 
   BLOCKED: { labelKey: "shell.patientStatus.BLOCKED", variant: "danger" },
 };
 
-const TRAFFIC_KEYS: Record<CaseloadItem["trafficLight"], TKey> = {
+const TRAFFIC_KEYS: Record<NonNullable<CaseloadItem["trafficLight"]>, TKey> = {
   RED: "common.traffic.RED",
   AMBER: "common.traffic.AMBER",
   GREEN: "common.traffic.GREEN",
 };
 
 const fullName = (item: { firstName: string; lastName: string | null }) => `${item.firstName}${item.lastName ? ` ${item.lastName}` : ""}`;
-const worsened = (item: CaseloadItem) => item.previousTrafficLight !== null && TRAFFIC_META[item.trafficLight].rank < TRAFFIC_META[item.previousTrafficLight].rank;
-const improved = (item: CaseloadItem) => item.previousTrafficLight !== null && TRAFFIC_META[item.trafficLight].rank > TRAFFIC_META[item.previousTrafficLight].rank;
+const worsened = (item: CaseloadItem) => item.trafficLight !== null && item.previousTrafficLight !== null && TRAFFIC_META[item.trafficLight].rank < TRAFFIC_META[item.previousTrafficLight].rank;
+const improved = (item: CaseloadItem) => item.trafficLight !== null && item.previousTrafficLight !== null && TRAFFIC_META[item.trafficLight].rank > TRAFFIC_META[item.previousTrafficLight].rank;
 const stamp = (date: Date, bcp47: string) =>
   new Intl.DateTimeFormat(bcp47, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(date);
 
-export function PatientsWorkspace({ view, canAddPatient, summary, directory, triage, directoryQuery, triageQuery }: PatientsWorkspaceProps) {
+export function PatientsWorkspace({ view, canAddPatient, canSeeAssessments, summary, directory, triage, directoryQuery, triageQuery }: PatientsWorkspaceProps) {
   const { t, locale } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
@@ -228,7 +229,7 @@ export function PatientsWorkspace({ view, canAddPatient, summary, directory, tri
         {/* Table */}
         <div className={cn("overflow-x-auto border-t border-slate-100 transition-opacity", pending && "pointer-events-none opacity-60")} aria-busy={pending}>
           {view === "directory" && directory ? (
-            <DirectoryTable rows={directory.data} query={directoryQuery} onSort={(sortBy, sortOrder) => navigate({ sortBy, sortOrder })} />
+            <DirectoryTable canSeeAssessments={canSeeAssessments} rows={directory.data} query={directoryQuery} onSort={(sortBy, sortOrder) => navigate({ sortBy, sortOrder })} />
           ) : triage ? (
             <TriageTable rows={triage.data} />
           ) : null}
@@ -322,7 +323,7 @@ function SortHeader({
   );
 }
 
-function DirectoryTable({ rows, query, onSort }: { rows: PatientListItem[]; query: PatientListQueryDto; onSort: (sortBy: string, sortOrder: string) => void }) {
+function DirectoryTable({ rows, query, onSort, canSeeAssessments }: { canSeeAssessments: boolean; rows: PatientListItem[]; query: PatientListQueryDto; onSort: (sortBy: string, sortOrder: string) => void }) {
   const { t } = useI18n();
   const router = useRouter();
   const now = useNow();
@@ -394,7 +395,7 @@ function DirectoryTable({ rows, query, onSort }: { rows: PatientListItem[]; quer
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem className="cursor-pointer" onSelect={() => router.push(`/dashboard/patients/${patient.id}`)}><ArrowUpRight size={14} aria-hidden /> {t("patients.table.rowAction.record")}</DropdownMenuItem>
                   <DropdownMenuItem className="cursor-pointer" onSelect={() => router.push(`/dashboard/patients/${patient.id}?tab=life-chart`)}><Activity size={14} aria-hidden /> {t("patients.table.rowAction.lifeChart")}</DropdownMenuItem>
-                  <DropdownMenuItem className="cursor-pointer" onSelect={() => router.push(`/dashboard/patients/${patient.id}?tab=assessments`)}><ClipboardCheck size={14} aria-hidden /> {t("patients.table.rowAction.assessments")}</DropdownMenuItem>
+                  {canSeeAssessments && <DropdownMenuItem className="cursor-pointer" onSelect={() => router.push(`/dashboard/patients/${patient.id}?tab=assessments`)}><ClipboardCheck size={14} aria-hidden /> {t("patients.table.rowAction.assessments")}</DropdownMenuItem>}
                 </DropdownMenuContent>
               </DropdownMenu>
             </td>
@@ -428,7 +429,7 @@ function TriageTable({ rows }: { rows: CaseloadItem[] }) {
           return (
             <tr key={item.id} className={cn("group transition-colors hover:bg-slate-50/70", item.trafficLight === "RED" && "bg-red-50/30")}>
               <td className="relative py-3 ps-5 pe-3">
-                <span aria-hidden className="absolute inset-y-2 start-0 w-[3px] rounded-e-full" style={{ background: TRAFFIC_META[item.trafficLight].color }} />
+                <span aria-hidden className="absolute inset-y-2 start-0 w-[3px] rounded-e-full" style={{ background: item.trafficLight ? TRAFFIC_META[item.trafficLight].color : "transparent" }} />
                 <Link href={`/dashboard/patients/${item.id}`} className="flex items-center gap-3">
                   <PatientAvatar name={fullName(item)} />
                   <span className="min-w-0">
@@ -439,12 +440,12 @@ function TriageTable({ rows }: { rows: CaseloadItem[] }) {
               </td>
               <td className="px-3 py-3">
                 <span className="flex items-center gap-1.5">
-                  <TrafficLightBadge light={item.trafficLight} />
+                  {item.trafficLight ? <TrafficLightBadge light={item.trafficLight} /> : <span className="text-xs text-slate-400" title={t("patients.table.notSharedHint")}>{t("patients.table.notShared")}</span>}
                   {worsened(item) && <ArrowDownRight size={14} aria-label={t("patients.table.worsenedFrom", { level: t(TRAFFIC_KEYS[item.previousTrafficLight!]) })} className="text-red-500" />}
                   {improved(item) && <ArrowUpRight size={14} aria-label={t("patients.table.improvedFrom", { level: t(TRAFFIC_KEYS[item.previousTrafficLight!]) })} className="text-emerald-600" />}
                 </span>
               </td>
-              <td className="px-3 py-3"><RiskBadge level={item.riskLevel} /></td>
+              <td className="px-3 py-3">{item.riskLevel ? <RiskBadge level={item.riskLevel} /> : <span className="text-xs text-slate-400">—</span>}</td>
               <td className="px-3 py-3"><DriftCell score={item.driftScore} level={item.driftLevel ?? item.riskLevel} /></td>
               <td className="max-w-56 px-3 py-3">
                 {latest ? (

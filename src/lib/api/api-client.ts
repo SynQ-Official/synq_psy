@@ -24,7 +24,7 @@ type Body = { empty: true } | { empty: false; payload: unknown };
 
 async function getAccessToken(): Promise<string | undefined> {
   const store = await cookies();
-  return store.get(TOKEN_COOKIE)?.value ?? store.get(LEGACY_TOKEN_COOKIE)?.value;
+  return store.get(TOKEN_COOKIE)?.value;
 }
 
 function isWrappedResponse<T>(value: unknown): value is BackendResponse<T> {
@@ -99,7 +99,7 @@ async function refreshAccessToken(): Promise<string | null> {
  * Resolves to `undefined` (typed as `T`) when the backend answers with an empty body, so call it with `<void>` for
  * endpoints that return nothing.
  */
-export async function apiClient<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
+async function sendWithRefresh(endpoint: string, options: FetchOptions): Promise<Response> {
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && options.body !== undefined && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
@@ -110,20 +110,25 @@ export async function apiClient<T>(endpoint: string, options: FetchOptions = {})
     return fetchWithTimeout(`${API_BASE}${endpoint}`, { ...options, headers, cache: "no-store" });
   };
 
-  let res = await send(await getAccessToken());
-  if (res.status === 401) {
-    const newToken = await refreshAccessToken();
-    if (!newToken) throw new ApiError("Session expired. Please sign in again.", 401, "UNAUTHORIZED");
-    res = await send(newToken);
-  }
+  const res = await send(await getAccessToken());
+  if (res.status !== 401) return res;
+  const newToken = await refreshAccessToken();
+  if (!newToken) throw new ApiError("Session expired. Please sign in again.", 401, "UNAUTHORIZED");
+  return send(newToken);
+}
+
+function toApiError(res: Response, payload: unknown): ApiError {
+  const failure = payload as BackendErrorResponse | null;
+  return new ApiError(getErrorMessage(payload) || `Request failed with status ${res.status}`, failure?.statusCode || res.status, failure?.code);
+}
+
+export async function apiClient<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {
+  const res = await sendWithRefresh(endpoint, options);
 
   const body = await readBody(res);
   const payload = body.empty ? null : body.payload;
 
-  if (!res.ok) {
-    const failure = payload as BackendErrorResponse | null;
-    throw new ApiError(getErrorMessage(payload) || `Request failed with status ${res.status}`, failure?.statusCode || res.status, failure?.code);
-  }
+  if (!res.ok) throw toApiError(res, payload);
   if (body.empty) return undefined as T;
 
   if (isWrappedResponse<T>(payload)) {
@@ -131,6 +136,14 @@ export async function apiClient<T>(endpoint: string, options: FetchOptions = {})
     return payload.data;
   }
   return payload as T;
+}
+
+/** A non-JSON answer on success, such as an HTML download. Same auth, single 401 refresh and error handling as apiClient. */
+export async function apiTextClient(endpoint: string, options: FetchOptions = {}): Promise<string> {
+  const res = await sendWithRefresh(endpoint, options);
+  if (res.ok) return res.text();
+  const body = await readBody(res);
+  throw toApiError(res, body.empty ? null : body.payload);
 }
 
 /** Stores the licence-review token after a LICENSE_REJECTED sign-in. Server actions only. */

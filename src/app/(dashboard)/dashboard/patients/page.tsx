@@ -47,6 +47,7 @@ export default async function PatientsPage({ searchParams }: { searchParams: Pro
     <PatientsWorkspace
       view={view}
       canAddPatient={canCreatePatients(me.role)}
+      canSeeAssessments={me.role !== "NURSE"}
       summary={summary}
       directory={directory}
       triage={triage}

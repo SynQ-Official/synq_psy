@@ -24,7 +24,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { DATE_LOCALES } from "@/i18n/format";
 import { LOCALE_META } from "@/i18n/config";
 import { cn } from "@/lib/utils";
-import { unwrapped } from "@/lib/api/action-result";
+import { ActionError, unwrapped } from "@/lib/api/action-result";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -161,6 +161,10 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
     }
   };
 
+  /** The API refuses cover outside the rules with a 403 and an English-only reason: show the translated refusal instead. */
+  const failureMessage = (error: unknown, fallback: string) =>
+    error instanceof ActionError && error.status === 403 ? t("schedule.coverage.toast.forbidden") : error instanceof Error ? error.message : fallback;
+
   const submit = form.handleSubmit(async (values) => {
     try {
       const result = await unwrapped(createCoverageAction)({
@@ -174,7 +178,7 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
       setDialogOpen(false);
       toast.success(t("schedule.coverage.toast.saved"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("schedule.coverage.toast.saveFailed"));
+      toast.error(failureMessage(error, t("schedule.coverage.toast.saveFailed")));
     }
   });
 
@@ -186,7 +190,7 @@ export function CoverageView({ initialCoverage, colleagues, canEdit, currentUser
       setCoverage((current) => current.filter((item) => item.id !== shift.id));
       toast.success(t("schedule.coverage.toast.shiftCancelled"));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("schedule.coverage.toast.cancelFailed"));
+      toast.error(failureMessage(error, t("schedule.coverage.toast.cancelFailed")));
     } finally {
       setCancellingId(null);
     }

@@ -285,7 +285,7 @@ function FamilyRequestDialog({ request: r, onClose, onChanged }: { request: Fami
             <div className="flex flex-col gap-2 sm:flex-row">
               <select aria-label={t("inbox.family.dialog.carePathAria")} className="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm" value={fixTrack} onChange={(e) => setFixTrack(e.target.value as FamilyTrack | "")}>
                 <option value="" disabled>{t("inbox.family.dialog.chooseCarePath")}</option>
-                {TRACKS.map((tr) => <option key={tr} value={tr}>{tr}</option>)}
+                {TRACKS.map((tr) => <option key={tr} value={tr}>{t(`patientCreate.track.options.${tr}`)}</option>)}
               </select>
               <Input aria-label={t("inbox.family.dialog.reasonAria")} placeholder={t("inbox.family.dialog.reasonPlaceholder")} maxLength={500} value={fixReason} onChange={(e) => setFixReason(e.target.value)} />
               <Button size="sm" variant="secondary" loading={busy} disabled={!fixTrack || fixReason.trim().length < 3} onClick={() => void applyTrack()}>{t("inbox.family.dialog.setCarePath")}</Button>
@@ -319,7 +319,7 @@ function FamilyRequestDialog({ request: r, onClose, onChanged }: { request: Fami
               {t("inbox.family.dialog.carePathRequired")}
               <select required className="mt-1 block w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm" value={track} onChange={(e) => setTrack(e.target.value as FamilyTrack | "")}>
                 <option value="" disabled>{t("inbox.family.dialog.chooseCarePath")}</option>
-                {TRACKS.map((tr) => <option key={tr} value={tr}>{tr}</option>)}
+                {TRACKS.map((tr) => <option key={tr} value={tr}>{t(`patientCreate.track.options.${tr}`)}</option>)}
               </select>
             </label>
             <label className="block text-[13px] font-medium text-slate-800">

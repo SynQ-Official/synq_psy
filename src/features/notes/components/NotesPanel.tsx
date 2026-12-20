@@ -104,11 +104,14 @@ export function NotesPanel({ patientId, initialNotes }: { patientId: string; ini
                         {note.updatedAt && note.updatedAt !== note.createdAt && (
                           ` · ${t("progress.record.edited", { when: formatDistanceToNowStrict(new Date(note.updatedAt), { addSuffix: true, locale: dateLocale }) })}`
                         )}
+                        {note.readOnly && <span className="ms-1 font-medium text-slate-600"> · {t("progress.record.readOnly")}</span>}
                       </p>
                     </div>
                   </div>
                   <div className="flex shrink-0 gap-1">
-                    <NoteDialog patientId={patientId} note={note} onSave={update(note)} />
+                    {/* A colleague's note, seen while covering: the clinician reads it, never edits or deletes it. */}
+                    {!note.readOnly && <NoteDialog patientId={patientId} note={note} onSave={update(note)} />}
+                    {!note.readOnly && (
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button variant="ghost" size="icon-sm" aria-label={t("progress.record.delete")} className="hover:bg-red-50 hover:text-red-700">
@@ -130,6 +133,7 @@ export function NotesPanel({ patientId, initialNotes }: { patientId: string; ini
                         </AlertDialogFooter>
                       </AlertDialogContent>
                     </AlertDialog>
+                    )}
                   </div>
                 </div>
                 <p className="mt-3 whitespace-pre-line text-sm leading-6 text-slate-700">{note.content}</p>

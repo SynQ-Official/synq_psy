@@ -10,7 +10,7 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
-import { apiClient } from "@/lib/api/api-client";
+import { apiClient, apiTextClient } from "@/lib/api/api-client";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
@@ -121,19 +121,13 @@ describe("apiClient — session refresh", () => {
     expect(jar.get("psychologist_refresh_token")).toBe("refresh-rotated");
   });
 
-  it("authenticates with only the legacy vitamind_token cookie", async () => {
+  it("ignores the legacy vitamind_token cookie: it is never a session source", async () => {
     jar.delete("synq_token");
+    jar.delete("psychologist_refresh_token");
     jar.set("vitamind_token", "access-legacy");
-    const calls = mockBackend(() => json({ id: "p1" }));
-    await expect(apiClient("/v1/psychologist/me")).resolves.toEqual({ id: "p1" });
-    expect(authOf(calls[0].init)).toBe("Bearer access-legacy");
-  });
-
-  it("prefers synq_token over the legacy cookie when both are present", async () => {
-    jar.set("vitamind_token", "access-legacy");
-    const calls = mockBackend(() => json({ id: "p1" }));
-    await apiClient("/v1/psychologist/me");
-    expect(authOf(calls[0].init)).toBe("Bearer access-old");
+    const calls = mockBackend(() => json({ message: "unauthorized" }, 401));
+    await expect(apiClient("/v1/psychologist/me")).rejects.toBeInstanceOf(ApiError);
+    expect(authOf(calls[0].init)).toBeNull();
   });
 
   it("drops the legacy cookie when a refresh writes the new one", async () => {
@@ -188,5 +182,27 @@ describe("apiClient — session refresh", () => {
     const calls = mockBackend(() => json({ message: "Forbidden" }, 403));
     await expect(apiClient("/v1/psychologist/patients/p1/diagnosis")).rejects.toMatchObject({ status: 403 });
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("apiTextClient — text answers", () => {
+  it("returns the HTML body as text, with the bearer token", async () => {
+    const calls = mockBackend(() => new Response("<!DOCTYPE html><p>ok</p>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }));
+    await expect(apiTextClient("/v1/psychologist/weekly-reports/r1/export")).resolves.toBe("<!DOCTYPE html><p>ok</p>");
+    expect(authOf(calls[0].init)).toBe("Bearer access-old");
+  });
+
+  it("refreshes once on a 401 and replays the download", async () => {
+    const calls = mockBackend((url, init) => {
+      if (isRefresh(url)) return json({ data: { access_token: "access-new" } });
+      return authOf(init) === "Bearer access-new" ? new Response("<!DOCTYPE html>", { status: 200 }) : json({ message: "expired" }, 401);
+    });
+    await expect(apiTextClient("/v1/psychologist/weekly-reports/r1/export")).resolves.toBe("<!DOCTYPE html>");
+    expect(calls.map((c) => (isRefresh(c.url) ? "refresh" : "call"))).toEqual(["call", "refresh", "call"]);
+  });
+
+  it("turns a JSON error into an ApiError with the server message", async () => {
+    mockBackend(() => json({ message: "Weekly report not found", statusCode: 404 }, 404));
+    await expect(apiTextClient("/v1/psychologist/weekly-reports/r1/export")).rejects.toMatchObject({ status: 404, message: "Weekly report not found" });
   });
 });

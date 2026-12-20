@@ -14,7 +14,7 @@ export function PatientAvatar({ name, size = "sm" }: { name: string; size?: "sm"
 }
 
 export function DriftCell({ score, level }: { score: number | null; level: CaseloadItem["riskLevel"] }) {
-  if (score === null) return <span className="text-xs text-slate-400">—</span>;
+  if (score === null || level === null) return <span className="text-xs text-slate-400">—</span>;
   return (
     <span className="flex items-center gap-2">
       <span className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-100">

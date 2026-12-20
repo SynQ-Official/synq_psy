@@ -97,7 +97,7 @@ export const patientCreate: Shape<typeof en> = {
     nicknameMin: "Utilisez au moins 2 caractères.",
     nicknameMax: "Utilisez au maximum 30 caractères.",
     nicknameChars: "Lettres, chiffres, espaces, et . _ - uniquement.",
-    phoneInvalid: "Saisissez un numéro de téléphone valide, par ex. +216 12 345 678.",
+    birthRequired: "Saisissez la date de naissance.",
     birthFormat: "Saisissez une date valide.",
     birthFuture: "La date de naissance ne peut pas être dans le futur.",
     birthInvalid: "Saisissez une date de naissance valide.",

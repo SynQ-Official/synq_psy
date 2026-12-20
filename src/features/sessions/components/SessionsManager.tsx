@@ -80,7 +80,7 @@ type View = "upcoming" | "past";
 
 const defaultSession = (patientId: string): SessionFormValues => ({ patientId, scheduledAt: "", durationMinutes: 50, type: "FOLLOW_UP", notes: "" });
 
-export function SessionsManager({ initialSessions, patients, initialPatientId }: { initialSessions: SessionListItem[]; patients: PatientListItem[]; initialPatientId?: string }) {
+export function SessionsManager({ initialSessions, patients, initialPatientId, canWriteNotes }: { initialSessions: SessionListItem[]; patients: PatientListItem[]; initialPatientId?: string; canWriteNotes: boolean }) {
   const { t, locale } = useI18n();
   const dfLocale = DATE_LOCALES[locale];
   // Arriving from a patient record (or a notification) opens the booking form already pointed at that patient.
@@ -271,13 +271,13 @@ export function SessionsManager({ initialSessions, patients, initialPatientId }:
                       </div>
                     </FormItem>
                   )} />
-                  <FormField control={form.control} name="notes" render={({ field }) => (
+                  {canWriteNotes && <FormField control={form.control} name="notes" render={({ field }) => (
                     <FormItem className="sm:col-span-2">
                       <FormLabel>{t("schedule.sessions.preparationNote")} <span className="font-normal text-slate-500">{t("schedule.sessions.optional")}</span></FormLabel>
                       <FormControl><Textarea {...field} rows={3} placeholder={t("schedule.sessions.notesPlaceholder")} className="rounded-xl" /></FormControl>
                       <FormMessage />
                     </FormItem>
-                  )} />
+                  )} />}
                   <DialogFooter className="sm:col-span-2">
                     <Button type="button" variant="ghost" onClick={() => setDialogOpen(false)}>{t("schedule.sessions.cancel")}</Button>
                     <Button type="submit" loading={form.formState.isSubmitting}>
@@ -352,9 +352,9 @@ export function SessionsManager({ initialSessions, patients, initialPatientId }:
                             </Badge>
                             {open && (
                               <div className="flex shrink-0 items-center gap-1">
-                                <Button size="sm" variant={overdue ? "primary" : "secondary"} onClick={() => openCompletion(session)}>
+                                {canWriteNotes && <Button size="sm" variant={overdue ? "primary" : "secondary"} onClick={() => openCompletion(session)}>
                                   {t("schedule.sessions.agenda.complete")}
-                                </Button>
+                                </Button>}
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>
                                     <Button size="icon-sm" variant="ghost" aria-label={t("schedule.sessions.agenda.moreActions", { name: session.patientName })}>

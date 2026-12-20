@@ -238,7 +238,7 @@ export function CreatePatientForm() {
 
             {method === "account" && (
               <fieldset className="space-y-4 border-t border-slate-100 pt-5">
-                <legend className="-mb-1 pe-2 text-sm font-medium text-slate-900">{t("patientCreate.details.legend")} <span className="font-normal text-slate-400">{t("patientCreate.details.optional")}</span></legend>
+                <legend className="-mb-1 pe-2 text-sm font-medium text-slate-900">{t("patientCreate.details.legend")}</legend>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FormField control={form.control} name="nickname" render={({ field }) => (
                     <FormItem><FormLabel>{t("patientCreate.details.nickname")}</FormLabel><FormControl><Input {...field} autoComplete="off" maxLength={30} /></FormControl><FormDescription>{t("patientCreate.details.nicknameHint")}</FormDescription><FormMessage /></FormItem>

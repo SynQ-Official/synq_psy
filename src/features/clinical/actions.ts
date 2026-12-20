@@ -25,7 +25,7 @@ export async function rateLuminaInsightAction(patientId: string, key: string, ra
 export async function setAmbienceActivationAction(patientId: string, active: boolean) { return toResult(() => psychologistApi.setAmbienceActivation(patientId, active)); }
 export async function sendMessageAction(patientId: string, content: string, isUrgent = false) { return toResult(() => psychologistApi.sendMessage(patientId, content, isUrgent)); }
 export async function createCoverageAction(dto: { coveringId: string; absentId?: string; type?: "ON_CALL" | "LEAVE_COVER"; startsAt: string; endsAt: string }) { return toResult(() => psychologistApi.createCoverage(dto)); }
-export async function exportWeeklyReportAction(reportId: string) { return toResult(() => psychologistApi.exportWeeklyReport(reportId)); }
+export async function exportWeeklyReportAction(reportId: string) { return toResult(async () => ({ html: await psychologistApi.exportWeeklyReport(reportId) })); }
 
 export async function removeCoverageAction(shiftId: string) { return toResult(() => psychologistApi.removeCoverage(shiftId)); }
 

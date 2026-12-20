@@ -135,7 +135,6 @@ export const auth = {
     backToSignIn: "Back to sign in",
     firstNameRequired: "Enter your first name.",
     lastNameRequired: "Enter your last name.",
-    phoneInvalid: "Enter a valid phone number.",
     licenseRequired: "Enter your license number.",
     authorityNameRequired: "Name the licensing authority.",
     termsRequired: "Accept the clinical terms to continue.",

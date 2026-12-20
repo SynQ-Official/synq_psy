@@ -25,7 +25,9 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { LOCALE_META, type Locale } from "@/i18n/config";
 import type { TKey } from "@/i18n/messages";
 import { cn } from "@/lib/utils";
-import { unwrapped } from "@/lib/api/action-result";
+import { ActionError, unwrapped } from "@/lib/api/action-result";
+import { phoneIssue } from "@/lib/phone";
+import { fieldErrorFor, fieldErrorMessage } from "@/lib/api/field-errors";
 
 /** Built with `t` so validation messages follow the active language. */
 const makeProfileSchema = (t: (key: TKey) => string) =>
@@ -35,7 +37,10 @@ const makeProfileSchema = (t: (key: TKey) => string) =>
     phone: z
       .string()
       .trim()
-      .refine((value) => value === "" || /^\+?[\d\s()-]{7,20}$/.test(value), t("inbox.settings.validation.phone")),
+      .superRefine((value, ctx) => {
+        const issue = value === "" ? null : phoneIssue(value);
+        if (issue) ctx.addIssue({ code: "custom", message: fieldErrorMessage(issue, t) });
+      }),
     specialties: z.string().trim(),
     avatarUrl: z.string().trim().url(t("inbox.settings.validation.avatarUrl")).or(z.literal("")),
   });
@@ -115,7 +120,10 @@ function ProfileTab({ profile }: { profile: PsychologistProfile }) {
       toast.success(t("inbox.settings.profile.updated"));
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("inbox.settings.profile.updateFailed"));
+      // A phone the API refuses is shown on its field, in the reader's language; any other failure keeps the toast.
+      const phone = error instanceof ActionError ? fieldErrorFor(error.errors, "phone") : undefined;
+      if (phone) form.setError("phone", { message: fieldErrorMessage(phone.code, t) }, { shouldFocus: true });
+      else toast.error(error instanceof Error ? error.message : t("inbox.settings.profile.updateFailed"));
     }
   });
 

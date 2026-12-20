@@ -138,7 +138,6 @@ export const auth: Shape<typeof en> = {
     backToSignIn: "Retour à la connexion",
     firstNameRequired: "Saisissez votre prénom.",
     lastNameRequired: "Saisissez votre nom.",
-    phoneInvalid: "Saisissez un numéro de téléphone valide.",
     licenseRequired: "Saisissez votre numéro de licence.",
     authorityNameRequired: "Indiquez l'autorité de délivrance.",
     termsRequired: "Acceptez les conditions cliniques pour continuer.",

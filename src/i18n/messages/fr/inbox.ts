@@ -223,7 +223,6 @@ export const inbox: Shape<typeof en> = {
     validation: {
       firstName: "Le prénom est obligatoire.",
       lastName: "Le nom est obligatoire.",
-      phone: "Saisissez un numéro de téléphone valide.",
       avatarUrl: "Saisissez une adresse d’image complète.",
     },
     profile: {

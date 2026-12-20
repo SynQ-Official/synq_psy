@@ -10,7 +10,7 @@ const t: T = (key, vars) => translate(MESSAGES.en, "en", key, vars);
 const schema = makeCreatePatientSchema(t);
 const MINOR = "SynQ adult accounts are for people aged 18 and over. For a child or teenager, use the family flow (parent-led account).";
 
-const valid = (over: Partial<CreatePatientInput> = {}): CreatePatientInput => ({ ...EMPTY_VALUES, email: "qa.patient@example.com", pathway: "MIRA", ...over });
+const valid = (over: Partial<CreatePatientInput> = {}): CreatePatientInput => ({ ...EMPTY_VALUES, email: "qa.patient@example.com", pathway: "MIRA", birthDate: "1990-04-12", ...over });
 const issues = (values: CreatePatientInput) => {
   const res = schema.safeParse(values);
   return res.success ? {} : Object.fromEntries([...res.error.issues].reverse().map((i) => [i.path[0], i.message]));
@@ -18,11 +18,26 @@ const issues = (values: CreatePatientInput) => {
 
 describe("create patient — validation", () => {
   it("accepts the minimum (email and a decided pathway)", () => expect(issues(valid())).toEqual({}));
+  it("requires a birth date on a direct account", () => {
+    expect(issues(valid({ method: "account", birthDate: "" })).birthDate).toBe("Enter the birth date.");
+    expect(issues(valid({ method: "invitation", birthDate: "" }))).toEqual({});
+  });
   it("requires an email", () => expect(issues(valid({ email: "  " })).email).toMatch(/Enter the patient/));
   it("rejects an invalid email", () => expect(issues(valid({ email: "not-an-email" })).email).toMatch(/valid email/));
   it("rejects an invalid phone, accepts the backend's formats (account)", () => {
     expect(issues(valid({ method: "account", phoneNumber: "abc" })).phoneNumber).toBeDefined();
-    expect(issues(valid({ method: "account", phoneNumber: "+216 12 345 678" }))).toEqual({});
+    expect(issues(valid({ method: "account", phoneNumber: "+216 20 123 456" }))).toEqual({});
+    expect(issues(valid({ method: "account", phoneNumber: "+971 50 123 4567" }))).toEqual({});
+  });
+  it.each([
+    ["20 123 456", "Start the number with the country code"],
+    ["+216 12 345 678", "does not exist in its country"],
+    ["+216 12 345", "wrong number of digits"],
+  ])("explains why the phone %s is refused (account)", (phoneNumber, message) => {
+    expect(issues(valid({ method: "account", phoneNumber })).phoneNumber).toContain(message);
+  });
+  it("does not check a stale phone on the invitation form", () => {
+    expect(issues(valid({ method: "invitation", phoneNumber: "abc" }))).toEqual({});
   });
   it("rejects future, impossible and malformed birth dates (account)", () => {
     expect(issues(valid({ method: "account", birthDate: "2999-01-01" })).birthDate).toMatch(/future/);
@@ -90,13 +105,25 @@ describe("create patient — request payload", () => {
   });
   it("account: sends filled optional fields only, trimmed", () => {
     const req = buildRequest(valid({ method: "account", email: " qa@example.com ", nickname: " Sam ", gender: "OTHER", language: "AR" }));
-    expect(req).toEqual({ method: "account", dto: { email: "qa@example.com", language: "AR", nickname: "Sam", gender: "OTHER" } });
+    expect(req).toEqual({ method: "account", dto: { email: "qa@example.com", language: "AR", birthDate: "1990-04-12", nickname: "Sam", gender: "OTHER" } });
     expect(JSON.stringify(req)).not.toMatch(/psychologist|clinician|password/i);
   });
 });
 
 describe("create patient — failures", () => {
   const f = (status: number, message = "boom", code?: string) => describeFailure({ status, message, code }, t);
+  it("names the refused field and says why from the API's errors[], not from its English text", () => {
+    const failure = describeFailure({ status: 400, message: "phoneNumber is not valid", errors: [{ field: "phoneNumber", code: "phoneNotValid" }] }, t);
+    expect(failure.field).toBe("phoneNumber");
+    expect(failure.message).toBe("This number does not exist in its country. Check it.");
+  });
+  it("gives an unknown code a generic message, never the API's English", () => {
+    const failure = describeFailure({ status: 400, message: "email must be fancy", errors: [{ field: "email", code: "brandNewCode" }] }, t);
+    expect(failure).toMatchObject({ field: "email", message: "Check this value and try again." });
+  });
+  it("ignores an errors[] entry for a field this form does not have", () => {
+    expect(describeFailure({ status: 400, message: "boom", errors: [{ field: "other", code: "isNotEmpty" }] }, t).field).toBeUndefined();
+  });
   it("401 blocks and says nothing was created, and offers sign-in", () => {
     expect(f(401)).toMatchObject({ blocking: true, title: expect.stringMatching(/session/), action: { href: "/signin" } });
   });

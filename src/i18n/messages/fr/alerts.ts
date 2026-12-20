@@ -41,6 +41,7 @@ export const alerts: Shape<typeof en> = {
     clear: "Effacer les filtres",
   },
   list: { label: "Alertes", patientFallback: "Patient" },
+  pagination: { label: "Page {page} sur {totalPages}", previous: "Précédent", next: "Suivant" },
   detail: {
     escalation: "Niveau d'escalade {level}",
     closed: "Cette alerte est clôturée.",

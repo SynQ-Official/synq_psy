@@ -37,7 +37,7 @@ const STEPS = [
   { icon: ShieldCheck, title: "inbox.requests.steps.consent.title", text: "inbox.requests.steps.consent.text" },
 ] as const;
 
-export function RequestsInbox({ list, view }: { list: AssignmentRequestList; view: AssignmentRequestView }) {
+export function RequestsInbox({ list, view, canAccept }: { list: AssignmentRequestList; view: AssignmentRequestView; canAccept: boolean }) {
   const router = useRouter();
   const now = useNow();
   const pathname = usePathname();
@@ -175,9 +175,9 @@ export function RequestsInbox({ list, view }: { list: AssignmentRequestList; vie
                       <Button size="sm" variant="secondary" disabled={busy || pending} onClick={() => { setReason(""); setDeclining(request); }}>
                         <X size={14} aria-hidden /> {t("inbox.requests.actions.decline")}
                       </Button>
-                      <Button size="sm" loading={busy} disabled={pending} onClick={() => void accept(request)}>
+                      {canAccept && <Button size="sm" loading={busy} disabled={pending} onClick={() => void accept(request)}>
                         <Check size={14} aria-hidden /> {t("inbox.requests.actions.accept")}
-                      </Button>
+                      </Button>}
                     </div>
                   )}
                 </li>

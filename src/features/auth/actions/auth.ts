@@ -3,6 +3,7 @@
 import { clearAuthCookies, clearLicenseReviewCookie, setLicenseReviewCookie } from "@/lib/api/api-client";
 import { licenseRejectionToken } from "@/features/auth/lib/license-review";
 import { getT } from "@/i18n/server";
+import { ApiError, type FieldError } from "@/lib/api/errors";
 import { psychologistApi, type PsychologistAuthUser, type PsychologistRegisterDto, type PsychologistRegistrationResponse, type TwoFactorEnrollment } from "@/lib/api/psychologist";
 
 const CLINICIAN_ROLES = ["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE", "CARE_COORDINATOR"];
@@ -101,7 +102,7 @@ export async function confirmPsychologist2fa(
   }
 }
 
-export async function registerPsychologist(dto: PsychologistRegisterDto): Promise<{ success: true; data: PsychologistRegistrationResponse } | { success: false; error: string }> {
+export async function registerPsychologist(dto: PsychologistRegisterDto): Promise<{ success: true; data: PsychologistRegistrationResponse } | { success: false; error: string; errors?: FieldError[] }> {
   const t = await getT();
   if (!dto.email || !dto.password || !dto.firstName || !dto.lastName || !dto.licenseNumber || !dto.termsAccepted || !dto.safetyAlertsAccepted || !dto.monitoringNoticeAccepted) {
     return { success: false, error: t("auth.actions.missingFields") };
@@ -109,7 +110,7 @@ export async function registerPsychologist(dto: PsychologistRegisterDto): Promis
   try {
     return { success: true, data: await psychologistApi.register(dto) };
   } catch (error) {
-    return { success: false, error: error instanceof Error ? error.message : t("auth.actions.registerFailed") };
+    return { success: false, error: error instanceof Error ? error.message : t("auth.actions.registerFailed"), errors: error instanceof ApiError ? error.fieldErrors : undefined };
   }
 }
 

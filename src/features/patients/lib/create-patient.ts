@@ -1,6 +1,9 @@
 import { z } from "zod";
 import type { ClinicianRole, CreateInvitationDto, CreatePatientDto } from "@/lib/api/psychologist-types";
 import type { T } from "@/i18n/server";
+import { phoneIssue } from "@/lib/phone";
+import { fieldErrorMessage } from "@/lib/api/field-errors";
+import type { FieldError } from "@/lib/api/errors";
 
 /** Same list as the backend's CLINICAL_WRITE_ROLES: everyone but the care coordinator. The backend still decides. */
 const CREATE_PATIENT_ROLES: readonly ClinicianRole[] = ["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE"];
@@ -8,7 +11,6 @@ export const canCreatePatients = (role: ClinicianRole) => CREATE_PATIENT_ROLES.i
 
 /** Mirrors the backend DTOs (`onboarding.dto.ts`): the backend stays the authority, this only spares a round-trip. */
 const NICKNAME = /^[\p{L}\p{N}_.\- ]+$/u;
-const PHONE = /^\+?[0-9 ().-]{6,32}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** UTC calendar day, like the backend (`synq_backend/src/auth/age.ts`). */
 export const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -63,9 +65,11 @@ function accountDetailErrors(v: AccountDetails, t: T): { path: keyof AccountDeta
         : !NICKNAME.test(nickname) ? t("patientCreate.errors.nicknameChars") : null;
     if (message) errors.push({ path: "nickname", message });
   }
-  if (v.phoneNumber !== "" && !PHONE.test(v.phoneNumber.trim())) errors.push({ path: "phoneNumber", message: t("patientCreate.errors.phoneInvalid") });
-  if (v.birthDate !== "") {
-    const message = !DATE.test(v.birthDate) ? t("patientCreate.errors.birthFormat")
+  const phone = v.phoneNumber.trim() === "" ? null : phoneIssue(v.phoneNumber);
+  if (v.phoneNumber !== "" && phone) errors.push({ path: "phoneNumber", message: fieldErrorMessage(phone, t) });
+  {
+    const message = v.birthDate === "" ? t("patientCreate.errors.birthRequired")
+      : !DATE.test(v.birthDate) ? t("patientCreate.errors.birthFormat")
       : parseCalendarDate(v.birthDate) === null ? t("patientCreate.errors.birthInvalid")
         : v.birthDate > todayIso() ? t("patientCreate.errors.birthFuture")
           : v.birthDate < "1900-01-01" ? t("patientCreate.errors.birthInvalid")
@@ -131,7 +135,7 @@ export function buildRequest(values: CreatePatientInput): CreateRequest {
       ...(track && { track }),
       ...(text(values.nickname) && { nickname: text(values.nickname) }),
       ...(text(values.phoneNumber) && { phoneNumber: text(values.phoneNumber) }),
-      ...(values.birthDate && { birthDate: values.birthDate }),
+      birthDate: values.birthDate,
       ...(values.gender && { gender: values.gender }),
       ...(text(values.country) && { country: text(values.country) }),
     },
@@ -152,14 +156,16 @@ export interface Failure {
   action?: { href: string; labelKey: "patientCreate.actions.signIn" | "patientCreate.actions.backToPatients" };
 }
 
+const FIELD_NAMES: readonly string[] = ["email", "nickname", "phoneNumber", "birthDate", "gender", "country", "track"];
+
 const FIELD_HINTS: [FailureField, RegExp][] = [
   ["email", /\bemail\b/i], ["nickname", /\bnickname\b/i], ["phoneNumber", /\bphone/i],
   ["birthDate", /\bbirth/i], ["gender", /\bgender\b/i], ["country", /\bcountry\b/i], ["track", /\btrack\b/i],
 ];
 
 /** Turns a failed action result into what the clinician should read and which field to mark. */
-export function describeFailure(error: { status: number; code?: string; message: string }, t: T): Failure {
-  const { status, code, message } = error;
+export function describeFailure(error: { status: number; code?: string; message: string; errors?: FieldError[] }, t: T): Failure {
+  const { status, code, message, errors } = error;
   if (code === "NETWORK_ERROR" || code === "TIMEOUT" || status === 0 || status === 504) {
     return { title: t("patientCreate.failure.unknownTitle"), message: t("patientCreate.failure.unknownMessage"), outcomeUnknown: true };
   }
@@ -172,6 +178,11 @@ export function describeFailure(error: { status: number; code?: string; message:
   if (code === "INVALID_BIRTH_DATE") return { title: t("patientCreate.failure.checkFormTitle"), message: t("patientCreate.errors.birthInvalid"), field: "birthDate" };
   if (status === 409) return { title: t("patientCreate.failure.conflictTitle"), message };
   if (status === 429) return { title: t("patientCreate.failure.rateTitle"), message: t("patientCreate.failure.rateMessage") };
+  // The API names the refused field and says why; its English sentence is only the fallback for an older answer.
+  const named = (errors ?? []).find((e) => FIELD_NAMES.includes(e.field as FailureField));
+  if (named && (status === 400 || status === 422)) {
+    return { title: t("patientCreate.failure.checkFormTitle"), message: fieldErrorMessage(named.code, t), field: named.field as FailureField };
+  }
   if (status === 400 || status === 422) return { title: t("patientCreate.failure.checkFormTitle"), message, field: FIELD_HINTS.find(([, re]) => re.test(message))?.[0] };
   if (status >= 500) return { title: t("patientCreate.failure.serverTitle"), message: t("patientCreate.failure.serverMessage"), outcomeUnknown: true };
   return { title: t("patientCreate.failure.genericTitle"), message };

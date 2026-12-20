@@ -20,7 +20,7 @@ const isProd = process.env.NODE_ENV === "production";
 export const ACCESS_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: isProd,
-  sameSite: "lax" as const,
+  sameSite: "strict" as const,
   path: "/",
   maxAge: 15 * 60,
 };
@@ -28,7 +28,7 @@ export const ACCESS_COOKIE_OPTIONS = {
 export const LICENSE_REVIEW_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: isProd,
-  sameSite: "lax" as const,
+  sameSite: "strict" as const,
   path: "/license-review",
   maxAge: 15 * 60,
 };
@@ -36,7 +36,7 @@ export const LICENSE_REVIEW_COOKIE_OPTIONS = {
 export const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: isProd,
-  sameSite: "lax" as const,
+  sameSite: "strict" as const,
   path: "/",
   maxAge: 7 * 24 * 60 * 60,
 };

@@ -67,6 +67,7 @@ import { SessionPanel } from "@/features/sessions/components/SessionPanel";
 import { JournalPanel } from "@/features/journal/components/JournalPanel";
 import { AmbiencesPanel } from "@/features/patients/components/AmbiencesPanel";
 import { LuminaInsightsPanel } from "@/features/patients/components/LuminaInsightsPanel";
+import { MonthlyReportPanel } from "@/features/patients/components/MonthlyReportPanel";
 import { ConsentPanel, LifeChartPanel } from "@/features/patients/components/LifeChartPanel";
 import { ThresholdsPanel, RelapseSignaturesPanel, MedicationsPanel, TimelinePanel, MessagesPanel, CarePlanPanel, DiagnosisPanel, SafetyPlanPanel } from "@/features/patients/components/ClinicalPatientPanels";
 import { RiskBadge } from "@/features/risks/components/RiskBadge";
@@ -76,6 +77,7 @@ import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
 import { ResponsiveChart } from "@/components/ui/responsive-chart";
 import { useI18n } from "@/i18n/I18nProvider";
+import { serverText } from "@/i18n/server-text";
 import type { TKey } from "@/i18n/messages";
 import { DATE_LOCALES, SHORT_DAY } from "@/i18n/format";
 
@@ -116,7 +118,8 @@ const TAB_GROUPS: TabDef[][] = [
   [
     { value: "overview", label: "patientProfile.tabs.overview", icon: FileText },
     { value: "life-chart", label: "patientProfile.tabs.lifeChart", icon: Activity },
-    { value: "assessments", label: "patientProfile.tabs.assessments", icon: ClipboardCheck },
+    { value: "monthly", label: "patientProfile.tabs.monthly", icon: CalendarDays, hiddenFor: ["CARE_COORDINATOR"] },
+    { value: "assessments", label: "patientProfile.tabs.assessments", icon: ClipboardCheck, hiddenFor: ["NURSE", "CARE_COORDINATOR"] },
     { value: "diagnosis", label: "patientProfile.tabs.diagnosis", icon: Stethoscope, roles: ["PSYCHIATRIST"] },
   ],
   [
@@ -222,7 +225,7 @@ export function PatientProfile(props: PatientProfileProps) {
       topAlert,
       daysSinceCheckin: lastCheckin ? differenceInCalendarDays(now, new Date(lastCheckin.date)) : null,
       riskLevel: latestDrift?.level ?? toRiskLevel(patient.recentActivity.find((item) => item.riskLevel)?.riskLevel),
-      moodSpark: checkins.slice(-14).map((entry) => entry.mood),
+      moodSpark: checkins.slice(-14).flatMap((entry) => (entry.mood === null ? [] : [entry.mood])),
       driftSpark: lifeChart.driftScores.slice(-14).map((entry) => entry.score),
     };
   }, [lifeChart, openAlerts, patient.recentActivity, now]);
@@ -248,6 +251,12 @@ export function PatientProfile(props: PatientProfileProps) {
       <Link href="/dashboard/patients" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 transition-colors hover:text-slate-900">
         <ArrowLeft size={14} aria-hidden /> {t("patientProfile.layout.back")}
       </Link>
+
+      {careContext.sharingReconfirmRequired && (
+        <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-medium leading-5 text-amber-900">
+          {t("patientProfile.layout.reconfirmRequired")}
+        </div>
+      )}
 
       {notShared.length > 0 && (
         <div role="note" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] leading-5 text-amber-900">
@@ -326,7 +335,10 @@ export function PatientProfile(props: PatientProfileProps) {
                 tone={status.daysSinceCheckin !== null && status.daysSinceCheckin > 3 ? "warning" : undefined}
                 value={status.daysSinceCheckin === null ? "—" : status.daysSinceCheckin === 0 ? t("patientProfile.summary.today") : t("patientProfile.summary.daysAgo", { days: status.daysSinceCheckin })}
                 detail={status.lastCheckin
-                  ? `${t("patientProfile.summary.mood", { mood: status.lastCheckin.mood })}${status.lastCheckin.sleepHours !== null ? ` · ${t("patientProfile.summary.sleep", { hours: status.lastCheckin.sleepHours })}` : ""}`
+                  ? [
+                      status.lastCheckin.mood !== null && t("patientProfile.summary.mood", { mood: status.lastCheckin.mood }),
+                      status.lastCheckin.sleepHours !== null && t("patientProfile.summary.sleep", { hours: status.lastCheckin.sleepHours }),
+                    ].filter(Boolean).join(" · ")
                   : t("patientProfile.summary.noCheckins")}
                 spark={status.moodSpark}
               />
@@ -360,7 +372,7 @@ export function PatientProfile(props: PatientProfileProps) {
                   <li key={alert.id} className="flex items-start gap-2.5">
                     <span aria-hidden className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: RISK_META[alert.severity].color }} />
                     <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-medium text-slate-900">{alert.title}</span>
+                      <span className="block truncate text-[13px] font-medium text-slate-900">{serverText(alert.title, locale)}</span>
                       <span className="block text-[11px] text-slate-500">
                         {riskLabel(alert.severity)} · {formatDistanceToNowStrict(new Date(alert.triggeredAt), { addSuffix: true, locale: dateLocale })}
                       </span>
@@ -444,6 +456,7 @@ export function PatientProfile(props: PatientProfileProps) {
               </div>
             </TabsContent>
             <TabsContent value="life-chart" className="mt-5"><LifeChartPanel key={id} patientId={id} data={lifeChart} /></TabsContent>
+            <TabsContent value="monthly" className="mt-5"><MonthlyReportPanel key={id} patientId={id} /></TabsContent>
             <TabsContent value="assessments" className="mt-5">
               {sharing?.diagnostics === false ? (
                 <ListEmpty title={t("patientProfile.assessments.notShared")} hint={t("patientProfile.assessments.notSharedHint")} />

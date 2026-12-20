@@ -7,6 +7,7 @@ import { formatDistanceToNowStrict } from "date-fns";
 import { AlertTriangle, BarChart3, Bell, CalendarPlus, ChevronRight, Menu, Plus, Search, UsersRound } from "lucide-react";
 import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
 import { DATE_LOCALES } from "@/i18n/format";
+import { serverText } from "@/i18n/server-text";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -159,7 +160,7 @@ export function Header({ profile, notifications, unreadCount, openAlertCount }: 
                     <DropdownMenuItem key={item.id} className="cursor-pointer items-start gap-2.5 rounded-none px-3.5 py-2.5" onSelect={() => openNotification(item)}>
                       <span aria-hidden className={cn("mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full", item.read ? "bg-transparent" : "bg-teal-600")} />
                       <span className="min-w-0 flex-1">
-                        <span className={cn("block truncate text-[13px]", item.read ? "text-slate-600" : "font-medium text-slate-900")}>{item.title}</span>
+                        <span className={cn("block truncate text-[13px]", item.read ? "text-slate-600" : "font-medium text-slate-900")}>{serverText(item.title, locale)}</span>
                         <span className="block text-[11px] text-slate-500">{formatDistanceToNowStrict(new Date(item.createdAt), { addSuffix: true, locale: DATE_LOCALES[locale] })}</span>
                       </span>
                     </DropdownMenuItem>

@@ -2,7 +2,7 @@ const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:50
 
 export const API_BASE = `${configuredApiUrl.replace(/\/$/, "")}/api`;
 export const TOKEN_COOKIE = "synq_token";
-// legacy: read until 2026-12-22, then remove
+// legacy: never read as a session, only cleared on sign-out; remove after 2026-12-22
 export const LEGACY_TOKEN_COOKIE = "vitamind_token";
 export const REFRESH_TOKEN_COOKIE = "psychologist_refresh_token";
 /** Short-lived (15 min) token that lets a clinician with a rejected licence resubmit it; httpOnly, never in JS. */

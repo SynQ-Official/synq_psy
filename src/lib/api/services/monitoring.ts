@@ -1,4 +1,4 @@
-import { apiClient } from "@/lib/api/api-client";
+import { apiClient, apiTextClient } from "@/lib/api/api-client";
 import { queryString } from "@/lib/api/query";
 import type { AlertQuery, AlertResolution, ClinicalAlert, MonthlyOverview, PaginatedResponse, SessionListItem, WeeklyReport } from "@/lib/api/psychologist-types";
 
@@ -13,9 +13,9 @@ export const monitoringApi = {
   listWeeklyReports: () => apiClient<WeeklyReport[]>("/v1/psychologist/weekly-reports"),
   getWeeklyReport: (reportId: string) => apiClient<WeeklyReport>(`/v1/psychologist/weekly-reports/${reportId}`),
   /** Longer ceiling than the default: the export is generated on request. */
-  exportWeeklyReport: (reportId: string) =>
-    apiClient<{ filename: string; contentType: string; report: WeeklyReport }>(`/v1/psychologist/weekly-reports/${reportId}/export`, { timeoutMs: 60_000 }),
+  exportWeeklyReport: (reportId: string) => apiTextClient(`/v1/psychologist/weekly-reports/${reportId}/export`, { timeoutMs: 60_000 }),
   acknowledgeWeeklyReport: (reportId: string) => apiClient<WeeklyReport>(`/v1/psychologist/weekly-reports/${reportId}/acknowledge`, { method: "POST" }),
+  releaseWeeklyReport: (reportId: string) => apiClient<WeeklyReport>(`/v1/psychologist/weekly-reports/${reportId}/release`, { method: "POST" }),
   annotateWeeklyReport: (reportId: string, note: string) =>
     apiClient<WeeklyReport>(`/v1/psychologist/weekly-reports/${reportId}/annotate`, { method: "POST", body: JSON.stringify({ note }) }),
 

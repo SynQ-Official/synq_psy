@@ -220,7 +220,6 @@ export const inbox = {
     validation: {
       firstName: "First name is required.",
       lastName: "Last name is required.",
-      phone: "Enter a valid phone number.",
       avatarUrl: "Use a complete image URL.",
     },
     profile: {

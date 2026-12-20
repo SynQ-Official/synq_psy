@@ -18,6 +18,8 @@ import { makeClinicianPasswordSchema, evaluateClinicianPassword } from "@/featur
 import { useI18n } from "@/i18n/I18nProvider";
 import type { T } from "@/i18n/server";
 import { cn } from "@/lib/utils";
+import { phoneIssue } from "@/lib/phone";
+import { fieldErrorMessage, fieldErrorFor } from "@/lib/api/field-errors";
 
 // CARE_COORDINATOR is not self-signup: an admin creates coordinators (G-22a).
 const ROLES: readonly ClinicianRole[] = ["PSYCHIATRIST", "PSYCHOLOGIST", "THERAPIST", "NURSE"];
@@ -36,7 +38,10 @@ function makeSignupSchema(t: T) {
         .string()
         .trim()
         .optional()
-        .refine((value) => !value || /^\+?[\d\s()-]{7,20}$/.test(value), t("auth.signup.phoneInvalid")),
+        .superRefine((value, ctx) => {
+          const issue = value ? phoneIssue(value) : null;
+          if (issue) ctx.addIssue({ code: "custom", message: fieldErrorMessage(issue, t) });
+        }),
       password: makeClinicianPasswordSchema(t),
       authority: z.enum(["DOH_ABU_DHABI", "DHA", "MOHAP", "OTHER"]),
       authorityName: z.string().trim().optional(),
@@ -80,6 +85,7 @@ export function SignupScreen() {
     control,
     handleSubmit,
     trigger,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<SignupValues>({
     resolver: zodResolver(signupSchema),
@@ -116,7 +122,12 @@ export function SignupScreen() {
     };
     const result = await registerPsychologist(dto);
     if (!result.success) {
-      setServerError(result.error);
+      // A refused phone belongs to its own field; anything else stays in the form alert.
+      const phone = fieldErrorFor(result.errors, "phone");
+      if (phone) {
+        setStep(0);
+        setError("phone", { message: fieldErrorMessage(phone.code, t) }, { shouldFocus: true });
+      } else setServerError(result.error);
       return;
     }
     setSuccess(result.data.message);
@@ -177,7 +188,7 @@ export function SignupScreen() {
                 <AuthField label={t("auth.signup.lastName")} autoComplete="family-name" error={errors.lastName?.message} {...register("lastName")} />
               </div>
               <AuthField label={t("auth.signup.workEmail")} type="email" autoComplete="email" inputMode="email" autoCapitalize="none" placeholder="you@clinic.com" error={errors.email?.message} {...register("email")} />
-              <AuthField label={t("auth.signup.phone")} optional type="tel" autoComplete="tel" inputMode="tel" placeholder="+971 50 000 0000" error={errors.phone?.message} {...register("phone")} />
+              <AuthField label={t("auth.signup.phone")} optional type="tel" autoComplete="tel" inputMode="tel" placeholder="+971 50 123 4567" error={errors.phone?.message} {...register("phone")} />
               <AuthField
                 label={t("auth.signup.password")}
                 revealable

@@ -119,7 +119,7 @@ async function sendWithRefresh(endpoint: string, options: FetchOptions): Promise
 
 function toApiError(res: Response, payload: unknown): ApiError {
   const failure = payload as BackendErrorResponse | null;
-  return new ApiError(getErrorMessage(payload) || `Request failed with status ${res.status}`, failure?.statusCode || res.status, failure?.code);
+  return new ApiError(getErrorMessage(payload) || `Request failed with status ${res.status}`, failure?.statusCode || res.status, failure?.code, payload);
 }
 
 export async function apiClient<T>(endpoint: string, options: FetchOptions = {}): Promise<T> {

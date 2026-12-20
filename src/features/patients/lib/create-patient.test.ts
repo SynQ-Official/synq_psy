@@ -26,7 +26,18 @@ describe("create patient — validation", () => {
   it("rejects an invalid email", () => expect(issues(valid({ email: "not-an-email" })).email).toMatch(/valid email/));
   it("rejects an invalid phone, accepts the backend's formats (account)", () => {
     expect(issues(valid({ method: "account", phoneNumber: "abc" })).phoneNumber).toBeDefined();
-    expect(issues(valid({ method: "account", phoneNumber: "+216 12 345 678" }))).toEqual({});
+    expect(issues(valid({ method: "account", phoneNumber: "+216 20 123 456" }))).toEqual({});
+    expect(issues(valid({ method: "account", phoneNumber: "+971 50 123 4567" }))).toEqual({});
+  });
+  it.each([
+    ["20 123 456", "Start the number with the country code"],
+    ["+216 12 345 678", "does not exist in its country"],
+    ["+216 12 345", "wrong number of digits"],
+  ])("explains why the phone %s is refused (account)", (phoneNumber, message) => {
+    expect(issues(valid({ method: "account", phoneNumber })).phoneNumber).toContain(message);
+  });
+  it("does not check a stale phone on the invitation form", () => {
+    expect(issues(valid({ method: "invitation", phoneNumber: "abc" }))).toEqual({});
   });
   it("rejects future, impossible and malformed birth dates (account)", () => {
     expect(issues(valid({ method: "account", birthDate: "2999-01-01" })).birthDate).toMatch(/future/);
@@ -101,6 +112,18 @@ describe("create patient — request payload", () => {
 
 describe("create patient — failures", () => {
   const f = (status: number, message = "boom", code?: string) => describeFailure({ status, message, code }, t);
+  it("names the refused field and says why from the API's errors[], not from its English text", () => {
+    const failure = describeFailure({ status: 400, message: "phoneNumber is not valid", errors: [{ field: "phoneNumber", code: "phoneNotValid" }] }, t);
+    expect(failure.field).toBe("phoneNumber");
+    expect(failure.message).toBe("This number does not exist in its country. Check it.");
+  });
+  it("gives an unknown code a generic message, never the API's English", () => {
+    const failure = describeFailure({ status: 400, message: "email must be fancy", errors: [{ field: "email", code: "brandNewCode" }] }, t);
+    expect(failure).toMatchObject({ field: "email", message: "Check this value and try again." });
+  });
+  it("ignores an errors[] entry for a field this form does not have", () => {
+    expect(describeFailure({ status: 400, message: "boom", errors: [{ field: "other", code: "isNotEmpty" }] }, t).field).toBeUndefined();
+  });
   it("401 blocks and says nothing was created, and offers sign-in", () => {
     expect(f(401)).toMatchObject({ blocking: true, title: expect.stringMatching(/session/), action: { href: "/signin" } });
   });

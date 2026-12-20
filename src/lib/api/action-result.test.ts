@@ -11,7 +11,7 @@ describe("toResult", () => {
     const result = await toResult(async () => {
       throw new ApiError("Only a psychiatrist can do this", 403, "FORBIDDEN_ROLE");
     });
-    expect(result).toEqual({ ok: false, message: "Only a psychiatrist can do this", status: 403, code: "FORBIDDEN_ROLE" });
+    expect(result).toEqual({ ok: false, message: "Only a psychiatrist can do this", status: 403, code: "FORBIDDEN_ROLE", errors: [] });
   });
 
   it("lets anything that is not an ApiError escape (redirects, programming errors)", async () => {
